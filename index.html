@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Devansh — Editor, Cinematographer, Web Designer</title>
+  <meta name="description" content="Video editor, cinematographer and web designer. Selected films, stills, colour grades and websites." />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" /></noscript>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="cursor" aria-hidden="true"><span>Play</span></div>
+  <div class="hover-preview" aria-hidden="true"><div class="hover-preview__inner"></div></div>
+
+  <!-- Intro loader -->
+  <div class="loader" aria-hidden="true">
+    <div class="loader__count">000</div>
+    <div class="loader__label">[ loading frames ]</div>
+  </div>
+
+  <!-- Top bar: Cedar logo · Kern pill · Titarvl clock -->
+  <header class="topbar" data-topbar>
+    <a href="#top" class="logo" data-name></a>
+
+    <div class="pill" data-pill>
+      <button class="pill__head" aria-expanded="false" aria-controls="pill-menu" aria-label="Menu">
+        <span class="pill__name" data-name-plain></span>
+        <span class="pill__icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      </button>
+      <div class="pill__menu" id="pill-menu">
+        <div class="pill__menu-inner">
+          <nav class="pill__nav" aria-label="Menu">
+            <a href="#top">Index</a>
+            <a href="#work">Films</a>
+            <a href="#stills">Stills</a>
+            <a href="#web">Websites</a>
+            <a href="#about">About</a>
+            <a href="#contact">Contact</a>
+          </nav>
+          <div class="pill__foot">
+            <span class="status"><i></i><span data-available></span></span>
+            <a class="pill__mail" data-email></a>
+            <div class="pill__socials" data-socials></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar__meta mono">
+      <span><span data-clock>--:--:--</span> <span data-gmt></span></span>
+      <span data-location></span>
+    </div>
+  </header>
+
+  <!-- Cedar-style bottom navigation -->
+  <nav class="dock" data-dock aria-label="Sections">
+    <span class="dock__glider" aria-hidden="true"></span>
+    <a href="#top" data-sec="top">Index</a>
+    <a href="#work" data-sec="work">Films</a>
+    <a href="#stills" data-sec="stills">Stills</a>
+    <a href="#web" data-sec="web">Web</a>
+    <a href="#about" data-sec="about">About</a>
+    <a href="#contact" data-sec="contact">Contact</a>
+  </nav>
+
+  <main>
+    <!-- ============ HERO — Kern ============ -->
+    <section class="hero" id="top">
+      <div class="hero__photo" data-portrait></div>
+      <div class="hero__shade"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <div class="hero__content">
+        <p class="hero__role" data-roleline></p>
+        <p class="hero__loc" data-locline></p>
+        <h1 class="hero__name" data-wordmark></h1>
+      </div>
+    </section>
+
+    <!-- 01 WORK -->
+    <section class="section" id="work">
+      <div class="section__head">
+        <span class="mono label">[01] Selected films</span>
+        <h2 class="h2">Latest <em>work</em></h2>
+      </div>
+      <div class="filters" data-filters role="group" aria-label="Filter by section"></div>
+      <ol class="index" data-index></ol>
+    </section>
+
+    <!-- ============ 02 CINEMATOGRAPHY — Cedar ============ -->
+    <section class="ring" id="stills" data-ring>
+      <div class="ring__sticky">
+        <h2 class="ring__title" data-ring-title></h2>
+        <p class="ring__text" data-ring-text></p>
+        <div class="ring__stage"><div class="ring__track" data-ring-track></div></div>
+      </div>
+    </section>
+
+    <section class="genres" id="genres" data-genres>
+      <div class="genres__sticky">
+        <div class="genres__word" aria-hidden="true"><span data-genre-word></span></div>
+        <div class="genres__top">
+          <span class="mono label">[02] Vertical reels</span>
+          <span class="mono genres__count"><span data-genre-i>01</span> / <span data-genre-n>07</span></span>
+        </div>
+        <div class="genres__track" data-stills></div>
+        <div class="genres__bar"><span data-genre-bar></span></div>
+      </div>
+    </section>
+
+    <!-- 03 GRADE -->
+    <section class="section section--tight" id="grade">
+      <div class="section__head">
+        <span class="mono label">[03] Colour grade</span>
+        <h2 class="h2">From LOG <em>to look</em></h2>
+        <p class="section__note">Drag the handle to compare the flat camera file with the final grade.</p>
+      </div>
+      <div class="grade">
+        <div class="grade__stage" data-grade-stage>
+          <div class="grade__img grade__img--after" data-after></div>
+          <div class="grade__img grade__img--before" data-before></div>
+          <div class="grade__handle"><span>⟷</span></div>
+          <span class="grade__tag grade__tag--l mono">LOG</span>
+          <span class="grade__tag grade__tag--r mono">Graded</span>
+        </div>
+        <div class="grade__tabs mono" data-grade-tabs></div>
+      </div>
+    </section>
+
+    <!-- ============ 04 WEB — Titarvl ============ -->
+    <div class="light" data-light>
+      <section class="burst" id="web" data-burst>
+        <div class="burst__sticky">
+          <span class="burst__l mono">Latest work</span>
+          <span class="burst__r mono">Vol. 01</span>
+          <div class="burst__stage"><div class="burst__rot" data-burst-rot></div></div>
+          <a class="burst__scroll mono" href="#sites">[ scroll down ]</a>
+        </div>
+      </section>
+
+      <section class="section section--flush-top" id="sites">
+        <div class="section__head">
+          <span class="mono label">[04] Web design &amp; development</span>
+          <h2 class="h2" data-web-intro></h2>
+        </div>
+        <div class="sites" data-sites></div>
+      </section>
+    </div>
+
+    <!-- ABOUT -->
+    <section class="section about" id="about">
+      <div class="about__grid">
+        <span class="mono label">[05] About</span>
+        <div>
+          <h2 class="about__lead">The eye <em>behind</em> the frame.</h2>
+          <p class="about__text" data-about></p>
+          <a href="#contact" class="btn">Work with me <span>→→</span></a>
+        </div>
+      </div>
+      <div class="stats" data-stats></div>
+    </section>
+
+    <!-- SERVICES -->
+    <section class="section" id="services">
+      <div class="section__head"><span class="mono label">[06] Services</span></div>
+      <ul class="services" data-services></ul>
+    </section>
+
+    <!-- BRANDS -->
+    <section class="section section--tight" id="brands">
+      <div class="section__head">
+        <span class="mono label">[07] Trusted by</span>
+        <h2 class="h2">Brands I've <em>worked with</em></h2>
+      </div>
+      <div class="brands" data-brands></div>
+    </section>
+
+    <!-- INSTAGRAM -->
+    <section class="section insta" id="instagram">
+      <div class="insta__head">
+        <div>
+          <span class="mono label">[08] On Instagram</span>
+          <h2 class="insta__handle"><a data-insta-link target="_blank" rel="noopener">@<span data-insta-handle></span></a></h2>
+          <p class="section__note" data-insta-blurb></p>
+        </div>
+        <a class="btn btn--accent" data-insta-link target="_blank" rel="noopener">Follow <span>→→</span></a>
+      </div>
+      <div class="insta__grid" data-insta-grid></div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="section__head">
+        <span class="mono label">[09] FAQ</span>
+        <h2 class="h2">Clarity <em>first</em></h2>
+      </div>
+      <div class="faq" data-faq></div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact" id="contact">
+      <span class="mono label">[10] Contact</span>
+      <h2 class="contact__big">say <em>hello</em></h2>
+      <p class="contact__sub">Got a shoot, an edit or a website in mind? Tell me about it.</p>
+      <a class="contact__mail" data-email></a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__col"><span class="logo" data-name></span><span class="mono dim">© <span data-year></span> — All rights reserved</span></div>
+    <nav class="footer__col" data-socials aria-label="Social"></nav>
+    <div class="footer__col"><a href="#top" class="mono">[ back to top ↑ ]</a></div>
+  </footer>
+
+  <!-- Lightbox -->
+  <div class="lightbox" data-lightbox hidden>
+    <button class="lightbox__close mono" data-close>[ close ✕ ]</button>
+    <div class="lightbox__frame" data-frame></div>
+    <div class="lightbox__cap mono" data-cap></div>
+  </div>
+
+  <script src="vendor/lenis.min.js"></script>
+  <script src="data.js"></script>
+  <script src="script.js"></script>
+  <script src="motion.js"></script>
+</body>
+</html>
