@@ -851,3 +851,11 @@ html.motion { scroll-behavior: auto; }
 }
 /* iPhone notch / home bar */
 .dock { bottom: max(22px, env(safe-area-inset-bottom)); }
+
+/* ===== Phones: the page can never slide or zoom sideways ===== */
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }
+html, body { max-width: 100%; }
+html { touch-action: pan-y pinch-zoom; }
+.insta__grid.insta__reels { touch-action: pan-x pan-y; }   /* the reels row still swipes */
+img, video, canvas, iframe { max-width: 100%; }
+.hero__figure .hero__gray, .hero__photo > .hero__reveal { max-width: none; }

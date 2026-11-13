@@ -428,12 +428,13 @@
 
 
   /* ---------- work index + filters ---------- */
-  // section chips (no "All": everything shows until a section is picked; click it again to clear)
+  // section chips: exactly one section is shown at a time (starts on the first section that has videos)
   const filters = $("[data-filters]");
+  const firstCat = S.categories.find((c) => S.projects.some((p) => p.category === c)) || S.categories[0];
   filters.innerHTML = S.categories
     .map((c) => {
       const n = S.projects.filter((p) => p.category === c).length;
-      return `<button class="chip${n ? "" : " chip--empty"}" aria-pressed="false" data-cat="${esc(c)}">${esc(c)}<sup>${n}</sup></button>`;
+      return `<button class="chip${n ? "" : " chip--empty"}" aria-pressed="${c === firstCat}" data-cat="${esc(c)}">${esc(c)}<sup>${n}</sup></button>`;
     })
     .join("");
 
@@ -442,7 +443,7 @@
     .map(
       (p, i) => `
       <li class="index__item reveal" data-cat="${esc(p.category)}">
-        <button class="index__btn" data-i="${i}" data-sub="${esc(p.category)} · ${esc(p.year)}">
+        <button class="index__btn" data-i="${i}" data-sub="${[p.category, p.year].filter(Boolean).map(esc).join(" · ")}">
           <span class="index__thumb">${frame(p.thumb, "", i, p.title)}</span>
           <span class="index__num">${pad(i + 1)}</span>
           <span class="index__title">${esc(p.title)}</span>
@@ -454,16 +455,24 @@
     )
     .join("") + `<li class="index__empty" hidden><span class="mono">[ new work coming soon ]</span></li>`;
 
+  const showSection = (cat) => {
+    $$(".chip", filters).forEach((c) => c.setAttribute("aria-pressed", c.dataset.cat === cat));
+    let shown = 0;
+    $$(".index__item", index).forEach((li) => {
+      li.hidden = li.dataset.cat !== cat;
+      if (!li.hidden) {
+        shown++;
+        li.querySelector(".index__num").textContent = pad(shown);   // numbering restarts per section
+        li.classList.add("in");
+      }
+    });
+    $(".index__empty", index).hidden = shown > 0;
+  };
   filters.addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
-    if (!b) return;
-    const on = b.getAttribute("aria-pressed") !== "true";
-    $$(".chip", filters).forEach((c) => c.setAttribute("aria-pressed", on && c === b));
-    const cat = on ? b.dataset.cat : null;
-    let shown = 0;
-    $$(".index__item", index).forEach((li) => { li.hidden = !!cat && li.dataset.cat !== cat; if (!li.hidden) shown++; });
-    $(".index__empty", index).hidden = shown > 0;
+    if (b) showSection(b.dataset.cat);
   });
+  showSection(firstCat);
 
   index.addEventListener("click", (e) => {
     const b = e.target.closest(".index__btn");
@@ -729,7 +738,7 @@
         ...S.stills.map((s) => ({ src: s.src, label: s.caption, image: s.src })),
         ...S.projects.map((p) => ({ src: p.thumb, label: p.title, video: p.video, caption: p.title })),
       ]);
-  while (ringItems.length < 14) ringItems.push(...ringItems.slice(0, 14 - ringItems.length));
+  while (ringItems.length < 10) ringItems.push(...ringItems.slice(0, 10 - ringItems.length));
   const RN = ringItems.length;
   $("[data-ring-title]").innerHTML = S.cinema.title.map(esc).join("<br>");
   // Cedar blur-in text: every character fades in from a blur
@@ -799,7 +808,7 @@
   // All cards are the same size; each one is a different film (front and back), and clicking plays it.
   const burst = $("[data-burst]");
   const burstRot = $("[data-burst-rot]");
-  const films = S.projects.filter((p) => p.thumb);
+  const films = S.projects.filter((p) => p.thumb && p.category !== "Documentary");
   const BN = Math.max(1, Math.min(10, Math.floor(films.length / 2)));
   const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
   const pages = Array.from({ length: BN }, (_, i) => ({

@@ -88,8 +88,10 @@
     if (hero) {
       const h = clamp01(scrollY / H);
       const e = ease(h);
-      hero.style.transform = `scale(${lerp(1, 0.86, e)})`;
-      hero.style.borderRadius = `${lerp(0, 28, e)}px`;
+      // phones: keep the hero full-width (no shrink) so no white strips appear beside it
+      const phone = innerWidth <= 640;
+      hero.style.transform = phone ? "" : `scale(${lerp(1, 0.86, e)})`;
+      hero.style.borderRadius = phone ? "" : `${lerp(0, 28, e)}px`;
       hero.style.filter = h > 0.001 ? `brightness(${lerp(1, 0.55, h)})` : "";
       if (heroContent) [...heroContent.children].forEach((el) => (el.style.translate = `0 ${lerp(0, -H * 0.18, e)}px`));
       const covered = scrollY > H * 1.4;
