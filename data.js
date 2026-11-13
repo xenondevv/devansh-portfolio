@@ -17,7 +17,7 @@ window.SITE = {
   tagline: "I cut, shoot and build — stories that move on screen and on the web.",
   location: "India",
   timezone: "Asia/Kolkata",
-  email: "hello@yourdomain.com",
+  email: "hello@devanshdevsingh.online",
   phone: "",
   available: true,
 
