@@ -903,26 +903,144 @@
     io.observe(el);
   });
 
-  /* ---------- loader: a photo being taken ---------- */
+  /* ---------- loader: take the photo (viewfinder, AF, shutter, sound) ---------- */
   const loader = $(".loader");
-  const scene = $("[data-loader-scene]");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
     document.body.classList.remove("is-loading");
+    document.body.style.overflow = "";
     document.body.classList.add("is-ready");
-    setTimeout(() => loader && loader.remove(), 1100);
+    setTimeout(() => loader && loader.remove(), 1200);
   };
   document.body.classList.add("is-loading");
+  const scene = $("[data-loader-scene]");
   if (scene) scene.style.backgroundImage = `url("${portraitSrc}")`;
   if (!loader || reduce) {
     loader && loader.remove();
     finish();
   } else {
-    const FOCUS = 1150;                                   // focus pull, then the shutter fires
-    setTimeout(() => loader.classList.add("shut"), FOCUS);
-    setTimeout(() => { loader.classList.add("open"); finish(); }, FOCUS + 190);
+    document.body.style.overflow = "hidden";             // also pauses smooth-scroll during the intro
+
+    // --- viewfinder details: AF points + histogram ---
+    $("[data-af-points]").innerHTML = Array.from({ length: 28 }, () => `<i style="--d:${(Math.random() * 0.9).toFixed(2)}s"></i>`).join("");
+    const hist = $("[data-hist]");
+    hist.innerHTML = Array.from({ length: 32 }, () => "<i></i>").join("");
+    const bars = $$("i", hist);
+    const shapeHist = (spread, jitter) => bars.forEach((b, i) => {
+      const x = (i - 13) / spread;
+      b.style.setProperty("--h", `${Math.max(4, Math.min(100, Math.exp(-x * x) * 92 + Math.random() * jitter))}%`);
+    });
+    shapeHist(4, 40);
+    const histTimer = setInterval(() => shapeHist(5 + Math.random() * 3, 25), 260);
+
+    // --- sound: synthesised with Web Audio (no files) ---
+    let ac = null, master = null;
+    const audio = () => {
+      if (!ac) {
+        try {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          master = ac.createGain(); master.gain.value = 0.7; master.connect(ac.destination);
+        } catch (_) { ac = null; }
+      }
+      return ac;
+    };
+    const noise = (dur) => {
+      const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = ac.createBufferSource(); src.buffer = buf; return src;
+    };
+    const burst = (t, freq, q, gain, decay) => {
+      const src = noise(decay + 0.05), f = ac.createBiquadFilter(), g = ac.createGain();
+      f.type = "bandpass"; f.frequency.value = freq; f.Q.value = q;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      src.connect(f).connect(g).connect(master); src.start(t); src.stop(t + decay + 0.05);
+    };
+    const tone = (t, f0, f1, dur, gain, type = "sine") => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
+    };
+    const sndFocus = (t) => { tone(t, 2730, 2730, 0.07, 0.12); tone(t + 0.11, 2730, 2730, 0.07, 0.12); };
+    const sndShutter = (t) => {
+      burst(t, 4200, 0.9, 0.9, 0.035);          // shutter curtain
+      tone(t, 150, 50, 0.07, 0.45);              // body thump
+      tone(t + 0.004, 3800, 3000, 0.03, 0.05, "triangle");
+      burst(t + 0.07, 2300, 1.3, 0.7, 0.05);    // mirror returns
+      tone(t + 0.07, 110, 45, 0.06, 0.3);
+    };
+    const sndWind = (t) => {                     // film advance / motor whirr
+      const src = noise(0.5), f = ac.createBiquadFilter(), g = ac.createGain(), env = ac.createGain();
+      const lfo = ac.createOscillator(), lfoG = ac.createGain();
+      f.type = "bandpass"; f.Q.value = 2; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(1600, t + 0.42);
+      lfo.type = "square"; lfo.frequency.value = 32; lfoG.gain.value = 0.5; g.gain.value = 0.5;
+      lfo.connect(lfoG).connect(g.gain);
+      env.gain.setValueAtTime(0.0001, t); env.gain.exponentialRampToValueAtTime(0.35, t + 0.04); env.gain.setValueAtTime(0.35, t + 0.34); env.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+      src.connect(f).connect(g).connect(env).connect(master);
+      src.start(t); src.stop(t + 0.5); lfo.start(t); lfo.stop(t + 0.5);
+    };
+
+    // --- 8-blade aperture shutter ---
+    const iris = $("[data-iris]");
+    const BL = 8;
+    iris.innerHTML = Array.from({ length: BL }, () => '<span class="blade"></span>').join("");
+    const blades = $$(".blade", iris);
+    const far = () => Math.hypot(innerWidth, innerHeight) * 1.25;
+    const setR = (r, twist) => blades.forEach((b, i) => (b.style.transform = `rotate(${(i * 360) / BL}deg) translateY(${(-r).toFixed(1)}px) rotate(${twist}deg)`));
+    const tween = (from, to, ms, ease, done) => {
+      const t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / ms), e = ease(k);
+        setR(from + (to - from) * e, -18 - 14 * (1 - Math.abs(from + (to - from) * e) / far()));   // blades twist as they close
+        k < 1 ? requestAnimationFrame(step) : done && done();
+      };
+      requestAnimationFrame(step);
+    };
+    setR(far(), -18);
+
+    // --- the shot ---
+    let fired = false;
+    const WAIT = 5000;                                    // self-timer: shoots by itself if nobody taps
+    loader.style.setProperty("--wait", WAIT / 1000 + "s");
+    const shoot = (withSound) => {
+      if (fired) return;
+      fired = true;
+      clearTimeout(autoTimer);
+      clearInterval(histTimer);
+      const ctx = withSound ? audio() : null;
+      const sound = !!ctx && ctx.state === "running";
+      loader.classList.add("af");                         // half-press: focus locks + beep
+      if (sound) sndFocus(ctx.currentTime + 0.01);
+      shapeHist(5, 6);
+      setTimeout(() => {                                  // full press: shutter
+        if (sound) sndShutter(ctx.currentTime + 0.005);
+        tween(far(), -24, 130, (k) => k * k, () => {
+          setTimeout(() => {
+            loader.classList.add("open", "flash");
+            finish();
+            if (sound) sndWind(ctx.currentTime + 0.06);
+            tween(-24, far(), 820, (k) => 1 - Math.pow(1 - k, 4));
+            setTimeout(() => ac && ac.close && ac.close(), 1500);
+          }, 70);
+        });
+      }, 300);
+    };
+    // a real tap/click/key is needed before a browser allows sound
+    const onGesture = (e) => {
+      if (fired) return;
+      if (e.type === "keydown" && ![" ", "Enter", "Escape"].includes(e.key)) return;
+      if (e.type === "keydown") e.preventDefault();
+      const ctx = audio();
+      if (ctx && ctx.state !== "running") ctx.resume().then(() => shoot(true), () => shoot(false));
+      else shoot(true);
+    };
+    loader.addEventListener("click", onGesture);
+    addEventListener("keydown", onGesture);
+    loader.addEventListener("wheel", () => shoot(true), { passive: true });   // scrolling also takes the shot
+    const autoTimer = setTimeout(() => shoot(true), WAIT + 200);
+    $(".vf-shoot", loader).focus({ preventScroll: true });
   }
 })();

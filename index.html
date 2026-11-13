@@ -17,17 +17,36 @@
   <div class="hover-preview" aria-hidden="true"><div class="hover-preview__inner"></div></div>
 
   <!-- Intro loader -->
-  <div class="loader" aria-hidden="true">
+  <div class="loader" role="dialog" aria-label="Intro — take the photo to enter">
     <div class="loader__vf">
       <div class="loader__scene" data-loader-scene></div>
+      <span class="vf-vignette"></span>
+      <span class="vf-grid"></span>
       <span class="vf-c vf-c--tl"></span><span class="vf-c vf-c--tr"></span>
       <span class="vf-c vf-c--bl"></span><span class="vf-c vf-c--br"></span>
-      <span class="vf-grid"></span>
-      <span class="vf-focus"></span>
-      <div class="vf-top mono"><span><i class="vf-dot"></i>Photo</span><span>RAW</span></div>
-      <div class="vf-bot mono"><span>ISO 100</span><span>1/250</span><span>f/2.8</span><span class="vf-af">AF ●</span></div>
+      <div class="vf-points" data-af-points></div>
+      <span class="vf-focus"><i></i></span>
+      <span class="vf-level"><i></i></span>
+      <div class="vf-top mono">
+        <span class="vf-mode"><i class="vf-dot"></i>Photo</span>
+        <span class="vf-set">AF-S · AWB · RAW+JPG · 3:2</span>
+        <span class="vf-batt" aria-label="battery"><i></i></span>
+      </div>
+      <div class="vf-hist" data-hist></div>
+      <div class="vf-bot mono">
+        <span>ISO <b>100</b></span>
+        <span><b>1/250</b></span>
+        <span>f/<b>2.8</b></span>
+        <span class="vf-meter" aria-hidden="true"><span class="vf-meter__scale">−2 · · · 0 · · · +2</span><i></i></span>
+        <span class="vf-af">AF ●</span>
+      </div>
+      <div class="vf-hint mono"><span class="vf-hint--fine">Click or press space to take the shot</span><span class="vf-hint--touch">Tap to take the shot</span> · <span class="vf-sound">sound on</span></div>
+      <button class="vf-shoot" type="button" aria-label="Take the photo and enter the site">
+        <svg class="vf-timer" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/></svg>
+        <span class="vf-shoot__btn"></span>
+      </button>
     </div>
-    <div class="loader__iris"></div>
+    <div class="loader__iris" data-iris></div>
     <div class="loader__flash"></div>
   </div>
 
