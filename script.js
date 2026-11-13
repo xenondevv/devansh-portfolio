@@ -903,23 +903,26 @@
     io.observe(el);
   });
 
-  /* ---------- loader ---------- */
+  /* ---------- loader: a photo being taken ---------- */
   const loader = $(".loader");
-  const count = $(".loader__count");
-  document.body.classList.add("is-loading");
+  const scene = $("[data-loader-scene]");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const dur = reduce ? 0 : 1200;
-  const t0 = performance.now();
+  let finished = false;
   const finish = () => {
-    loader.classList.add("done");
+    if (finished) return;
+    finished = true;
     document.body.classList.remove("is-loading");
     document.body.classList.add("is-ready");
-    setTimeout(() => loader.remove(), 1100);
+    setTimeout(() => loader && loader.remove(), 1100);
   };
-  const load = (t) => {
-    const k = dur ? Math.min(1, (t - t0) / dur) : 1;
-    count.textContent = pad(Math.round(100 * (1 - Math.pow(1 - k, 2))));
-    k < 1 ? requestAnimationFrame(load) : setTimeout(finish, 150);
-  };
-  requestAnimationFrame(load);
+  document.body.classList.add("is-loading");
+  if (scene) scene.style.backgroundImage = `url("${portraitSrc}")`;
+  if (!loader || reduce) {
+    loader && loader.remove();
+    finish();
+  } else {
+    const FOCUS = 1150;                                   // focus pull, then the shutter fires
+    setTimeout(() => loader.classList.add("shut"), FOCUS);
+    setTimeout(() => { loader.classList.add("open"); finish(); }, FOCUS + 190);
+  }
 })();

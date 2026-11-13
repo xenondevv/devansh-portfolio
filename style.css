@@ -50,15 +50,58 @@ em { font-style: normal; color: var(--grey); }
   50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -1%); } 100% { transform: translate(0, 0); }
 }
 
-/* ===== Loader ===== */
-.loader {
-  position: fixed; inset: 0; z-index: 200; background: var(--bg);
-  display: flex; flex-direction: column; justify-content: flex-end; padding: var(--gutter);
-  transition: transform 1s var(--ease);
+/* ===== Loader: a photo being taken (focus -> shutter -> flash -> open) ===== */
+@property --iris { syntax: "<percentage>"; inherits: false; initial-value: 101%; }
+.loader { position: fixed; inset: 0; z-index: 200; pointer-events: all; }
+.loader__vf { position: absolute; inset: 0; background: #0a0a0a; overflow: hidden; color: #fff; }
+.loader__scene {
+  position: absolute; inset: 0; background: #a3a3a3 no-repeat center bottom / auto 90%;
+  filter: grayscale(1) blur(18px) brightness(.9); transform: scale(1.12);
+  animation: lfocus .95s cubic-bezier(.2,.8,.2,1) .15s forwards;
 }
-.loader.done { transform: translateY(-100%); }
-.loader__count { font-weight: 800; font-stretch: 100%; font-size: clamp(80px, 22vw, 320px); line-height: 0.8; font-variant-numeric: tabular-nums; }
-.loader__label { font-family: var(--mono); font-size: 12px; color: var(--dim); margin-top: 16px; text-transform: uppercase; }
+@keyframes lfocus { 60% { filter: grayscale(1) blur(3px) brightness(1); } to { filter: grayscale(1) blur(0) brightness(1); transform: scale(1); } }
+.vf-c { position: absolute; width: 34px; height: 34px; border: 0 solid rgba(255,255,255,.9); }
+.vf-c--tl { top: 22px; left: 22px; border-top-width: 2px; border-left-width: 2px; }
+.vf-c--tr { top: 22px; right: 22px; border-top-width: 2px; border-right-width: 2px; }
+.vf-c--bl { bottom: 22px; left: 22px; border-bottom-width: 2px; border-left-width: 2px; }
+.vf-c--br { bottom: 22px; right: 22px; border-bottom-width: 2px; border-right-width: 2px; }
+.vf-grid {
+  position: absolute; inset: 0; opacity: .22; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(33.33% - .5px), #fff calc(33.33% - .5px) calc(33.33% + .5px), transparent calc(33.33% + .5px) calc(66.66% - .5px), #fff calc(66.66% - .5px) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
+    linear-gradient(0deg, transparent calc(33.33% - .5px), #fff calc(33.33% - .5px) calc(33.33% + .5px), transparent calc(33.33% + .5px) calc(66.66% - .5px), #fff calc(66.66% - .5px) calc(66.66% + .5px), transparent calc(66.66% + .5px));
+}
+.vf-focus {
+  position: absolute; left: 50%; top: 42%; width: 120px; height: 120px; translate: -50% -50%;
+  border: 1.5px solid rgba(255,255,255,.85); border-radius: 4px;
+  animation: lafbox .95s cubic-bezier(.2,.8,.2,1) .15s forwards;
+}
+@keyframes lafbox { 70% { width: 76px; height: 76px; border-color: rgba(255,255,255,.85); } 80%, to { width: 80px; height: 80px; border-color: var(--accent); } }
+.vf-top, .vf-bot { position: absolute; left: 70px; right: 70px; display: flex; justify-content: space-between; gap: 12px; font-size: 11px; letter-spacing: .08em; }
+.vf-top { top: 30px; } .vf-bot { bottom: 30px; }
+.vf-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; margin-right: 8px; animation: lblink 1s steps(2) infinite; }
+@keyframes lblink { 50% { opacity: 0; } }
+.vf-af { opacity: .35; animation: laf .1s linear 1s forwards; }
+@keyframes laf { to { opacity: 1; color: var(--accent); } }
+/* shutter iris: a black plate with a round hole; the hole closes, flash, then opens onto the site */
+.loader__iris {
+  position: absolute; inset: 0; background: #000; pointer-events: none; --iris: 101%;
+  -webkit-mask: radial-gradient(circle farthest-corner at 50% 45%, transparent var(--iris), #000 calc(var(--iris) + .4%));
+          mask: radial-gradient(circle farthest-corner at 50% 45%, transparent var(--iris), #000 calc(var(--iris) + .4%));
+  transition: --iris .16s cubic-bezier(.6,0,.9,.4);
+}
+.loader.shut .loader__iris { --iris: 0%; }
+.loader.open .loader__vf { visibility: hidden; }
+.loader.open .loader__iris { --iris: 101%; transition: --iris .85s cubic-bezier(.16,1,.3,1) .08s; }
+.loader__flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.loader.open .loader__flash { animation: lflash .55s ease-out; }
+@keyframes lflash { 0% { opacity: .95; } 100% { opacity: 0; } }
+.loader.open { pointer-events: none; }
+@media (max-width: 640px) {
+  .vf-top, .vf-bot { left: 22px; right: 22px; top: auto; }
+  .vf-top { top: 66px; } .vf-bot { bottom: 66px; }
+  .loader__scene { background-size: auto 82%; }
+}
 
 /* ===== Top bar (Cedar logo · Kern pill · Titarvl clock) ===== */
 .topbar {
