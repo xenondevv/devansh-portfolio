@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SITE CONTENT — edit this file only. Everything on the page is built from it.
+   SITE CONTENT - edit this file only. Everything on the page is built from it.
 
    Media tips
    - thumb / src : path to an image, e.g. "assets/work/aurakai.jpg" (16:9, ~1600px wide, compressed)
@@ -14,7 +14,7 @@
 window.SITE = {
   name: "Devansh",
   roles: ["Video Editor", "Cinematographer", "Web Designer"],
-  tagline: "I cut, shoot and build — stories that move on screen and on the web.",
+  tagline: "I cut, shoot and build stories that move on screen and on the web.",
   location: "India",
   timezone: "Asia/Kolkata",
   email: "hello@devanshdevsingh.online",
@@ -30,8 +30,8 @@ window.SITE = {
   // CINEMATOGRAPHY 3D stack (Cedar style). Cards use your stills + project thumbnails.
   cinema: {
     title: ["Behind", "the lens"],
-    text: "Walkthroughs, events, documentaries and the quiet moments in between — shot, cut and graded in-house.",
-    // frames shown in the 3D stack — each card plays its video
+    text: "Walkthroughs, events, documentaries and the quiet moments in between, shot, cut and graded in-house.",
+    // frames shown in the 3D stack - each card plays its video
     frames: [
       { src: "assets/frames/lBs5jUGvbig_1.webp", caption: "Garden Suite Walkthrough", video: "https://youtu.be/lBs5jUGvbig" },
       { src: "assets/frames/dF5Vd7o0GN8_2.webp", caption: "The Clue Board", video: "https://youtu.be/dF5Vd7o0GN8" },
@@ -58,7 +58,7 @@ window.SITE = {
   ],
 
   about:
-    "A multi-disciplinary creative working across the edit timeline, the camera and the browser. I help brands, cafés, real-estate developers and storytellers turn raw footage into films people finish watching — and build the websites those films live on.",
+    "A multi-disciplinary creative working across the edit timeline, the camera and the browser. I help brands, cafés, real-estate developers and storytellers turn raw footage into films people finish watching, and build the websites those films live on.",
 
   stats: [
     { value: 4, suffix: "+", label: "Years behind the lens" },
@@ -68,7 +68,7 @@ window.SITE = {
   ],
 
   /* ---- 01 · VIDEO WORK -------------------------------------------------- */
-  // Film sections — every one shows as a filter, even before it has videos.
+  // Film sections - every one shows as a filter, even before it has videos.
   categories: [
     "Motion Graphics",
     "Documentary",
@@ -115,7 +115,7 @@ window.SITE = {
 
   /* ---- 03 · STILLS (cinematography / photography) ----------------------- */
   // shape: "wide" (16:9), "tall" (4:5), "square"
-  // Genre reel — one vertical (9:16) video per genre, scroll-animated. Clicking plays it.
+  // Genre reel - one vertical (9:16) video per genre, scroll-animated. Clicking plays it.
   stills: [
     { genre: "Creator Content", caption: "Amethyst Tree", src: "assets/frames/xplnraqJtlU_1-916.webp", video: "https://youtube.com/shorts/xplnraqJtlU" },
     { genre: "Motion Graphics", caption: "Website Launch", src: "assets/frames/Gl_tMVKmdLk_1-916.webp", video: "https://youtube.com/shorts/Gl_tMVKmdLk" },
@@ -177,12 +177,12 @@ window.SITE = {
   instagram: {
     handle: "frameversee",
     blurb: "Behind the scenes, frame studies, edits and the stuff that doesn't make the final cut.",
-    // Top reels — custom cards. cover = 9:16 frame in assets/insta, click plays the reel.
+    // Top reels - custom cards. cover = 9:16 frame in assets/insta, click plays the reel.
     reels: [
-      { url: "https://www.instagram.com/reel/DLBYdh4Tu2X/", cover: "assets/insta/DLBYdh4Tu2X.webp", likes: "893K", audio: "See You Again — Against The Current" },
-      { url: "https://www.instagram.com/reel/DGpHs_pzW31/", cover: "assets/insta/DGpHs_pzW31.webp", likes: "61K", audio: "The Night We Met — Lord Huron" },
+      { url: "https://www.instagram.com/reel/DLBYdh4Tu2X/", cover: "assets/insta/DLBYdh4Tu2X.webp", likes: "893K", audio: "See You Again · Against The Current" },
+      { url: "https://www.instagram.com/reel/DGpHs_pzW31/", cover: "assets/insta/DGpHs_pzW31.webp", likes: "61K", audio: "The Night We Met · Lord Huron" },
       { url: "https://www.instagram.com/reel/DLJDHiGzfyb/", cover: "assets/insta/DLJDHiGzfyb.webp", likes: "49K", audio: "Original audio" },
-      { url: "https://www.instagram.com/reel/DTXyQxdkz3V/", cover: "assets/insta/DTXyQxdkz3V.webp", likes: "52K", audio: "Dimensions — Arcade Fire, Owen Pallett" },
+      { url: "https://www.instagram.com/reel/DTXyQxdkz3V/", cover: "assets/insta/DTXyQxdkz3V.webp", likes: "52K", audio: "Dimensions · Arcade Fire, Owen Pallett" },
     ],
     // Fallback grid (used only if reels is empty): square screenshots + post links.
     posts: [
@@ -200,7 +200,7 @@ window.SITE = {
     { tag: "Services", q: "What do you actually do?", a: "Three things under one roof: I shoot, I edit (including colour, motion and VFX), and I design & build websites. You can hire me for one or all of them." },
     { tag: "Timeline", q: "How long does a project take?", a: "A reel or short edit usually takes 3–5 days. Brand films and shoots take 1–3 weeks. A website typically takes 2–4 weeks depending on pages and features." },
     { tag: "Tools", q: "What tools do you use?", a: "Premiere Pro, After Effects, DaVinci Resolve, Blender for 3D, and Figma / code / Framer for websites." },
-    { tag: "Process", q: "How do we start?", a: "Send a short brief — what it is, where it'll live, deadline and budget range. I'll reply within 24 hours with ideas and a quote." },
-    { tag: "Remote", q: "Do you work remotely?", a: "Yes. Editing and web projects are fully remote. Shoots are on location — travel can be arranged." },
+    { tag: "Process", q: "How do we start?", a: "Send a short brief: what it is, where it'll live, deadline and budget range. I'll reply within 24 hours with ideas and a quote." },
+    { tag: "Remote", q: "Do you work remotely?", a: "Yes. Editing and web projects are fully remote. Shoots are on location, and travel can be arranged." },
   ],
 };

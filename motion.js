@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SCROLL MOTION — connects the sections into one continuous, scroll-driven film.
+   SCROLL MOTION - connects the sections into one continuous, scroll-driven film.
    Every effect is scrubbed by scroll position (no timers), so it plays forward
    and backward with the scroll.
    ========================================================================== */
@@ -80,7 +80,7 @@
   const frame = () => {
     const H = vh();
 
-    // footer curtain only exists at the very end — never over the hero or other sections
+    // footer curtain only exists at the very end - never over the hero or other sections
     const nearEnd = scrollY + H >= document.documentElement.scrollHeight - footer.offsetHeight - H * 0.5;
     footer.style.visibility = nearEnd ? "visible" : "hidden";
 

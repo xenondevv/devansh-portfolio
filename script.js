@@ -147,7 +147,7 @@
           onReady: (e) => {
             e.target.playVideo();
             tick();
-            // browsers may block autoplay *with sound* — fall back to muted playback + a sound button
+            // browsers may block autoplay *with sound* - fall back to muted playback + a sound button
             setTimeout(() => {
               if (!ytPlayer || !ytPlayer.getPlayerState) return;
               const st = ytPlayer.getPlayerState();
@@ -210,7 +210,7 @@
   const portraitSrc = S.portrait || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(placeholderSVG);
   $("[data-portrait]").innerHTML = `<div class="hero__figure"><img class="hero__gray" src="${esc(portraitSrc)}" alt="${S.portrait ? `Portrait of ${esc(S.name)}` : ""}"></div><canvas class="hero__reveal" aria-hidden="true"></canvas>`;
 
-  // Kern colour reveal — a smooth, liquid blob that follows the cursor anywhere on the hero.
+  // Kern colour reveal - a smooth, liquid blob that follows the cursor anywhere on the hero.
   // Mask is drawn at low resolution from soft dots, thresholded into a gooey shape, then upscaled
   // (bilinear) so the edge stays smooth. Through the mask we paint the light "colour" wall + the colour photo.
   (() => {
@@ -522,7 +522,7 @@
     $$("[data-grade-tabs] .chip").forEach((c, j) => c.setAttribute("aria-selected", i === j));
   };
   $("[data-grade-tabs]").innerHTML = S.grades
-    .map((g, i) => `<button class="chip" aria-selected="${i === 0}" data-g="${i}">${pad(i + 1, 2)} — ${esc(g.title)}</button>`)
+    .map((g, i) => `<button class="chip" aria-selected="${i === 0}" data-g="${i}">${pad(i + 1, 2)} · ${esc(g.title)}</button>`)
     .join("");
   $("[data-grade-tabs]").addEventListener("click", (e) => {
     const b = e.target.closest("[data-g]");
