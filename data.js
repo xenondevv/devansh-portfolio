@@ -18,7 +18,7 @@ window.SITE = {
   location: "India",
   timezone: "Asia/Kolkata",
   email: "hello@devanshdevsingh.online",
-  phone: "",
+  phone: "+91 7007884166",
   available: true,
 
   // HERO (Kern style): a portrait of you. Shown in black & white automatically.
@@ -52,10 +52,9 @@ window.SITE = {
   webIntro: "Websites I've built",
 
   socials: [
-    { label: "Instagram", url: "https://instagram.com/frameversee" },
-    { label: "YouTube", url: "#" },
-    { label: "LinkedIn", url: "#" },
-    { label: "Behance", url: "#" },
+    { label: "Instagram", url: "https://www.instagram.com/frameversee/" },
+    { label: "WhatsApp", url: "https://wa.me/917007884166" },
+    { label: "LinkedIn", url: "https://www.linkedin.com/in/devansh-dev-singh-199233263/" },
   ],
 
   about:
