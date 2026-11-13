@@ -52,7 +52,7 @@ window.SITE = {
   webIntro: "Websites I've built",
 
   socials: [
-    { label: "Instagram", url: "https://www.instagram.com/frameversee/" },
+    { label: "Instagram", url: "https://www.instagram.com/devanshh.dev/" },
     { label: "WhatsApp", url: "https://wa.me/917007884166" },
     { label: "LinkedIn", url: "https://www.linkedin.com/in/devansh-dev-singh-199233263/" },
   ],
