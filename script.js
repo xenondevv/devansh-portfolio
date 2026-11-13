@@ -925,7 +925,7 @@
     document.body.style.overflow = "hidden";             // also pauses smooth-scroll during the intro
 
     // --- viewfinder details: AF points + histogram ---
-    $("[data-af-points]").innerHTML = Array.from({ length: 28 }, () => `<i style="--d:${(Math.random() * 0.9).toFixed(2)}s"></i>`).join("");
+    $("[data-af-points]").innerHTML = Array.from({ length: 28 }, () => `<i style="--d:${(Math.random() * 0.5).toFixed(2)}s"></i>`).join("");
     const hist = $("[data-hist]");
     hist.innerHTML = Array.from({ length: 32 }, () => "<i></i>").join("");
     const bars = $$("i", hist);
@@ -1003,7 +1003,7 @@
 
     // --- the shot ---
     let fired = false;
-    const WAIT = 5000;                                    // self-timer: shoots by itself if nobody taps
+    const WAIT = 2500;                                    // self-timer: shoots by itself if nobody taps
     loader.style.setProperty("--wait", WAIT / 1000 + "s");
     const shoot = (withSound) => {
       if (fired) return;
@@ -1017,16 +1017,16 @@
       shapeHist(5, 6);
       setTimeout(() => {                                  // full press: shutter
         if (sound) sndShutter(ctx.currentTime + 0.005);
-        tween(far(), -24, 130, (k) => k * k, () => {
+        tween(far(), -24, 100, (k) => k * k, () => {
           setTimeout(() => {
             loader.classList.add("open", "flash");
             finish();
             if (sound) sndWind(ctx.currentTime + 0.06);
-            tween(-24, far(), 820, (k) => 1 - Math.pow(1 - k, 4));
+            tween(-24, far(), 650, (k) => 1 - Math.pow(1 - k, 4));
             setTimeout(() => ac && ac.close && ac.close(), 1500);
-          }, 70);
+          }, 40);
         });
-      }, 300);
+      }, 190);
     };
     // a real tap/click/key is needed before a browser allows sound
     const onGesture = (e) => {
@@ -1040,7 +1040,7 @@
     loader.addEventListener("click", onGesture);
     addEventListener("keydown", onGesture);
     loader.addEventListener("wheel", () => shoot(true), { passive: true });   // scrolling also takes the shot
-    const autoTimer = setTimeout(() => shoot(true), WAIT + 200);
+    const autoTimer = setTimeout(() => shoot(true), WAIT + 100);
     $(".vf-shoot", loader).focus({ preventScroll: true });
   }
 })();

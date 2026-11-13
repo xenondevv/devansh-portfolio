@@ -58,7 +58,7 @@ em { font-style: normal; color: var(--grey); }
 .loader__scene {
   position: absolute; inset: 0; background: #a3a3a3 no-repeat center bottom / auto 90%;
   filter: grayscale(1) blur(18px) brightness(.85); transform: scale(1.12);
-  animation: lhunt 1.6s cubic-bezier(.3,.7,.3,1) .1s forwards;
+  animation: lhunt .9s cubic-bezier(.3,.7,.3,1) .05s forwards;
 }
 @keyframes lhunt {                         /* autofocus hunting: overshoot, back off, settle near focus */
   35% { filter: grayscale(1) blur(2px) brightness(1); transform: scale(1.03); }
@@ -82,13 +82,13 @@ em { font-style: normal; color: var(--grey); }
 .vf-c--br { bottom: 20px; right: 20px; border-bottom-width: 2px; border-right-width: 2px; }
 /* AF points flicker while hunting, then clear when focus locks */
 .vf-points { position: absolute; left: 25%; right: 25%; top: 22%; bottom: 38%; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(4, 1fr); place-items: center; pointer-events: none; }
-.vf-points i { width: 12px; height: 12px; border: 1px solid rgba(255,255,255,.7); opacity: 0; animation: lpt .5s steps(2) var(--d) 3; }
+.vf-points i { width: 12px; height: 12px; border: 1px solid rgba(255,255,255,.7); opacity: 0; animation: lpt .3s steps(2) var(--d) 3; }
 @keyframes lpt { 50% { opacity: 1; } }
 .loader.af .vf-points { opacity: 0; transition: opacity .15s; }
 .vf-focus {
   position: absolute; left: 50%; top: 42%; width: 130px; height: 130px; translate: -50% -50%;
   border: 1.5px solid rgba(255,255,255,.9); border-radius: 3px;
-  animation: lfbox 1.6s cubic-bezier(.3,.7,.3,1) .1s forwards;
+  animation: lfbox .9s cubic-bezier(.3,.7,.3,1) .05s forwards;
 }
 .vf-focus i { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; translate: -50% -50%;
   background: linear-gradient(#fff, #fff) center / 100% 1px no-repeat, linear-gradient(#fff, #fff) center / 1px 100% no-repeat; opacity: .8; }
@@ -99,7 +99,7 @@ em { font-style: normal; color: var(--grey); }
 @keyframes lfok { to { width: 84px; height: 84px; } }
 @keyframes lping { to { inset: -22px; opacity: 0; } }
 /* electronic level */
-.vf-level { position: absolute; left: 50%; top: 66%; width: 180px; height: 0; translate: -50% 0; rotate: 4deg; animation: llevel 1.5s cubic-bezier(.3,.7,.3,1) .1s forwards; opacity: .75; }
+.vf-level { position: absolute; left: 50%; top: 66%; width: 180px; height: 0; translate: -50% 0; rotate: 4deg; animation: llevel .85s cubic-bezier(.3,.7,.3,1) .05s forwards; opacity: .75; }
 .vf-level::before, .vf-level::after { content: ""; position: absolute; top: 0; width: 70px; height: 1.5px; background: #fff; }
 .vf-level::before { left: 0; } .vf-level::after { right: 0; }
 .vf-level i { position: absolute; left: 50%; top: -4px; width: 1.5px; height: 9px; background: #fff; translate: -50% 0; }
@@ -117,7 +117,7 @@ em { font-style: normal; color: var(--grey); }
 /* light meter needle swings and settles at 0 */
 .vf-meter { position: relative; display: inline-block; padding-bottom: 6px; }
 .vf-meter__scale { letter-spacing: .12em; }
-.vf-meter i { position: absolute; left: 50%; bottom: 0; width: 2px; height: 6px; background: var(--accent); translate: -50% 0; animation: lmeter 1.5s cubic-bezier(.3,.7,.3,1) .1s backwards; }
+.vf-meter i { position: absolute; left: 50%; bottom: 0; width: 2px; height: 6px; background: var(--accent); translate: -50% 0; animation: lmeter .85s cubic-bezier(.3,.7,.3,1) .05s backwards; }
 @keyframes lmeter { 0% { translate: -1200% 0; } 35% { translate: 600% 0; } 60% { translate: -300% 0; } 80% { translate: 120% 0; } 100% { translate: -50% 0; } }
 .vf-af { opacity: .35; }
 .loader.af .vf-af { opacity: 1; color: var(--accent); }
@@ -130,10 +130,10 @@ em { font-style: normal; color: var(--grey); }
 .vf-shoot:hover .vf-shoot__btn { transform: scale(.94); }
 .loader.af .vf-shoot__btn { transform: scale(.82); background: var(--accent); }
 .vf-timer { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); rotate: -90deg; overflow: visible; }
-.vf-timer circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; animation: ltimer var(--wait, 5s) linear .2s forwards; }
+.vf-timer circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; animation: ltimer var(--wait, 2.5s) linear .1s forwards; }
 @keyframes ltimer { to { stroke-dashoffset: 0; } }
 .loader.af .vf-timer { opacity: 0; }
-.vf-hint { position: absolute; left: 0; right: 0; bottom: 160px; text-align: center; font-size: 11px; letter-spacing: .1em; opacity: 0; animation: lhint .5s ease 1.2s forwards; }
+.vf-hint { position: absolute; left: 0; right: 0; bottom: 160px; text-align: center; font-size: 11px; letter-spacing: .1em; opacity: 0; animation: lhint .4s ease .5s forwards; }
 .vf-hint--touch { display: none; }
 @media (hover: none) { .vf-hint--fine { display: none; } .vf-hint--touch { display: inline; } }
 .vf-sound { color: var(--accent); }
@@ -148,7 +148,7 @@ em { font-style: normal; color: var(--grey); }
 }
 .blade:nth-child(odd) { background: linear-gradient(to top, #555 0, #2b2b2b 2px, #181818 30%, #0d0d0d 100%); }
 .loader__flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 3; }
-.loader.flash .loader__flash { animation: lflash .6s ease-out forwards; }
+.loader.flash .loader__flash { animation: lflash .45s ease-out forwards; }
 @keyframes lflash { 0% { opacity: .95; } 100% { opacity: 0; } }
 @media (max-width: 640px) {
   .vf-top, .vf-bot { left: 22px; right: 22px; font-size: 10px; letter-spacing: .05em; gap: 8px; }
