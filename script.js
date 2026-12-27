@@ -29,6 +29,7 @@
   /* ---------- lightbox ---------- */
   const lb = $("[data-lightbox]");
   const lbFrame = $("[data-frame]");
+  const outside = $$("main, .topbar, .tl, .footer");
   let lastFocus;
   const openLightbox = ({ video, image, caption, poster }) => {
     lastFocus = document.activeElement;
@@ -43,11 +44,14 @@
         : embedFor(video) || `<div class="empty">[ video coming soon ]<br><br>Add a link for this project in data.js</div>`;
     $("[data-cap]").textContent = caption || "";
     lb.hidden = false;
+    outside.forEach((n) => (n.inert = true));      // Tab stays inside the player
+    dispatchEvent(new Event("site:pause"));
     document.body.style.overflow = "hidden";
     $("[data-close]").focus();
   };
   const closeLightbox = () => {
     lb.hidden = true;
+    outside.forEach((n) => (n.inert = false));
     destroyYT();
     lbFrame.innerHTML = "";
     document.body.style.overflow = "";
@@ -176,15 +180,44 @@
   });
 
   /* ---------- basics ---------- */
-  const year = new Date().getFullYear();
-  $$("[data-year]").forEach((el) => (el.textContent = year));
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // play anything: YouTube / Vimeo / mp4 in the lightbox, Instagram on Instagram (it blocks embedding)
+  const playItem = (it) => {
+    if (it.go) { const a = document.createElement("a"); a.href = it.go; document.body.appendChild(a); a.click(); a.remove(); return; }
+    if (/instagram\.com\//.test(it.video || "")) return void window.open(it.video, "_blank", "noopener");
+    if (it.video) openLightbox({ video: it.video, poster: it.thumb || it.src, caption: [it.title || it.caption, it.category || it.genre].filter(Boolean).join(" · ") });
+    else if (it.src) openLightbox({ image: it.src, caption: it.title || it.caption });
+  };
+  const isTall = (it) => /\/shorts\/|instagram\.com\//.test(it.video || "");
+
+  // one yellow bubble that follows the pointer: "Play", "Drag", "Open"
+  const cursorEl = $(".cursor");
+  const cursor = {
+    show(text) { if (!finePointer) return; $("[data-cursor]").textContent = text; cursorEl.classList.add("on"); },
+    hide() { cursorEl.classList.remove("on"); },
+  };
+  if (finePointer) {
+    let x = 0, y = 0, cx = 0, cy = 0;
+    addEventListener("mousemove", (e) => { x = e.clientX; y = e.clientY; }, { passive: true });
+    const loop = () => {
+      if (cursorEl.classList.contains("on")) {
+        cx += (x - cx) * 0.28; cy += (y - cy) * 0.28;
+        cursorEl.style.translate = `${cx}px ${cy}px`;
+      } else { cx = x; cy = y; }
+      requestAnimationFrame(loop);
+    };
+    loop();
+    addEventListener("scroll", () => cursor.hide(), { passive: true });
+  }
+  window.SITE_UI = { playItem, cursor, isTall };
+
+  $$("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
   $$("[data-name]").forEach((el) => (el.innerHTML = `${esc(S.name)}<sup>®</sup>`));
-  $$("[data-name-plain]").forEach((el) => (el.textContent = S.name));
+  $$("[data-name-plain]").forEach((el) => (el.textContent = S.fullName || S.name));
   $("[data-location]").textContent = S.location;
-  $("[data-available]").textContent = S.available ? "Available for work" : "Currently booked";
+  $("[data-available]").textContent = S.available ? "Available" : "Booked";
   $(".status").classList.toggle("off", !S.available);
 
-  // Titarvl-style clock: 18:14:51 GMT+5:30
   const clock = $("[data-clock]");
   const gmt = $("[data-gmt]");
   const tick = () => {
@@ -196,318 +229,166 @@
   tick();
   setInterval(tick, 1000);
 
-  /* ---------- hero (Kern) ---------- */
-  // Placeholder portrait (in colour, so the Kern colour-reveal still works before a real photo is added)
-  const placeholderSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
-      <defs>
-        <radialGradient id="b" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#d8c9b4"/><stop offset="1" stop-color="#9c8f80"/></radialGradient>
-        <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b07a5a"/><stop offset=".55" stop-color="#8a5a40"/><stop offset=".56" stop-color="#2e3a4a"/><stop offset="1" stop-color="#1e2632"/></linearGradient>
-      </defs>
-      <rect width="1600" height="1000" fill="url(#b)"/>
-      <path d="M800 120c-120 0-200 95-200 225 0 95 40 175 95 215v60c-150 30-300 110-340 380h890c-40-270-190-350-340-380v-60c55-40 95-120 95-215 0-130-80-225-200-225z" fill="url(#f)"/>
-      <text x="800" y="150" fill="#6b5f52" font-family="monospace" font-size="18" text-anchor="middle" letter-spacing="2">[ YOUR PORTRAIT HERE ]</text>
-    </svg>`;
-  const portraitSrc = S.portrait || "data:image/svg+xml;charset=utf-8," + encodeURIComponent(placeholderSVG);
-  $("[data-portrait]").innerHTML = `<div class="hero__figure"><img class="hero__gray" src="${esc(portraitSrc)}" alt="${S.portrait ? `Portrait of ${esc(S.name)}` : ""}"></div><canvas class="hero__reveal" aria-hidden="true"></canvas>`;
-
-  // Kern colour reveal - a smooth, liquid blob that follows the cursor anywhere on the hero.
-  // Mask is drawn at low resolution from soft dots, thresholded into a gooey shape, then upscaled
-  // (bilinear) so the edge stays smooth. Through the mask we paint the light "colour" wall + the colour photo.
-  (() => {
-    const hero = $(".hero");
-    const fig = $(".hero__figure");
-    const cv = $(".hero__reveal");
-    const ctx = cv.getContext("2d");
-    const mask = document.createElement("canvas");
-    const mctx = mask.getContext("2d", { willReadFrequently: true });
-    const colorFig = document.createElement("canvas"); // colour photo with the same side fade as the B&W one
-    const img = new Image();
-    img.src = portraitSrc;
-    const SCALE = 0.25, LIFE = 1.6;
-    const WALL = "#cfcdc8";
-    let W = 0, H = 0, dpr = 1, visible = true, ready = false;
-    let tx = 0, ty = 0, hx = 0, hy = 0, inside = false, primed = false, headR = 0, lastX = -1e4, lastY = -1e4;
-    const pts = [];
-
-    const buildColorFig = () => {
-      if (!ready) return;
-      const fw = Math.round(fig.clientWidth), fh = Math.round(fig.clientHeight);
-      if (!fw || !fh) return;
-      colorFig.width = fw; colorFig.height = fh;
-      const c = colorFig.getContext("2d");
-      c.clearRect(0, 0, fw, fh);
-      c.drawImage(img, 0, 0, fw, fh);
-      if (hero.classList.contains("hero--cutout")) {
-        const g = c.createLinearGradient(0, 0, fw, 0);
-        g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.09, "#000"); g.addColorStop(0.91, "#000"); g.addColorStop(1, "rgba(0,0,0,0)");
-        c.globalCompositeOperation = "destination-in";
-        c.fillStyle = g; c.fillRect(0, 0, fw, fh);
-        c.globalCompositeOperation = "source-over";
-      }
-    };
-    const size = () => {
-      dpr = Math.min(2, devicePixelRatio || 1);
-      W = hero.clientWidth; H = hero.clientHeight;
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-      mask.width = Math.max(1, Math.round(W * SCALE)); mask.height = Math.max(1, Math.round(H * SCALE));
-      buildColorFig();
-    };
-    new ResizeObserver(size).observe(hero);
-    new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(hero);
-
-    img.onload = () => {
-      ready = true;
-      fig.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
-      try {
-        const t = document.createElement("canvas");
-        t.width = t.height = 24;
-        const tc = t.getContext("2d");
-        tc.drawImage(img, 0, 0, 24, 24);
-        const d = tc.getImageData(0, 0, 24, 24).data;
-        let sum = 0, n = 0, alpha = 0;
-        for (let y = 0; y < 24; y++) for (const x of [0, 1, 22, 23]) {
-          const i = (y * 24 + x) * 4;
-          sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; alpha += d[i + 3]; n++;
-        }
-        if (alpha / n > 200) {
-          const L = Math.round(sum / n);
-          hero.style.setProperty("--hero-bg", `rgb(${L},${L},${L})`);
-        } else hero.classList.add("hero--cutout");
-      } catch (_) {}
-      requestAnimationFrame(size);
-    };
-
-    hero.addEventListener("pointermove", (e) => {
-      const r = hero.getBoundingClientRect();
-      const k = hero.clientWidth / r.width || 1;   // undo the scroll zoom
-      tx = (e.clientX - r.left) * k; ty = (e.clientY - r.top) * k;
-      if (!primed) { hx = tx; hy = ty; primed = true; }
-      inside = true;
-    });
-    hero.addEventListener("pointerleave", () => (inside = false));
-
-    const nameLayer = document.createElement("canvas");
-    const nameEl = $(".hero__name");
-    const buildName = () => {
-      if (!W) return;
-      nameLayer.width = cv.width; nameLayer.height = cv.height;
-      const c = nameLayer.getContext("2d");
-      const cs = getComputedStyle(nameEl);
-      const fs = parseFloat(cs.fontSize);
-      const ls = parseFloat(cs.letterSpacing) || 0;
-      const hr = hero.getBoundingClientRect(), k = hero.clientWidth / hr.width || 1;
-      const spans = [...nameEl.children];
-      if (!spans.length) return;
-      // read the real baseline from the DOM: a 0x0 inline-block sits on the baseline
-      if (baseOff === null) {
-        const mark = document.createElement("i");
-        mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
-        spans[0].appendChild(mark);
-        baseOff = (mark.getBoundingClientRect().bottom - spans[0].getBoundingClientRect().top) * k;
-        mark.remove();
-      }
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.font = `${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-      c.strokeStyle = cs.color;
-      c.lineJoin = "round";
-      spans.forEach((sp) => {
-        let ch = sp.textContent.replace(/\u00a0/g, " ");
-        if (cs.textTransform === "uppercase") ch = ch.toUpperCase();
-        if (!ch.trim()) return;
-        const r = sp.getBoundingClientRect();
-        const x = (r.left - hr.left) * k, y = (r.top - hr.top) * k + baseOff;
-        // match the DOM glyph width exactly (CSS uses a wider stretch than canvas can select)
-        const sx = Math.max(0.5, (r.width * k - ls) / (c.measureText(ch).width || 1));
-        c.setTransform(dpr * sx, 0, 0, dpr, x * dpr, y * dpr);
-        c.lineWidth = Math.max(1.5, fs * 0.012) / sx;
-        c.strokeText(ch, 0, 0);
-      });
-      c.setTransform(1, 0, 0, 1, 0, 0);
-    };
-    let nameDirty = true, baseOff = null, builtY = "";
-    addEventListener("resize", () => { nameDirty = true; baseOff = null; });
-    document.fonts && document.fonts.ready.then(() => { nameDirty = true; baseOff = null; });
-    hero.addEventListener("pointerenter", () => (nameDirty = true));
-
-    const smooth = (x) => x * x * (3 - 2 * x);
-    let last = performance.now();
-    const loop = (now) => {
-      requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (!visible || !ready || !W || hero.classList.contains("is-covered")) return;
-      const t = now / 1000;
-
-      // eased follower -> fluid motion instead of jittery raw pointer
-      // steady head blob that eases in/out; trail points only while actually moving
-      headR += ((inside ? 1 : 0) - headR) * (1 - Math.pow(0.004, dt));
-      if (inside) {
-        const k = 1 - Math.pow(0.0008, dt);
-        hx += (tx - hx) * k; hy += (ty - hy) * k;
-        if (Math.hypot(hx - lastX, hy - lastY) > 8) { pts.push({ x: hx, y: hy, t }); lastX = hx; lastY = hy; }
-      }
-      while (pts.length && t - pts[0].t > LIFE) pts.shift();
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      if (!pts.length && headR < 0.01) return;
-      // the name moves with the scroll animation -> rebuild the outline whenever its position changes
-      const nameKey = nameEl.style.translate + "|" + hero.style.transform;
-      if (nameDirty || nameKey !== builtY) { buildName(); nameDirty = false; builtY = nameKey; }
-
-      // 1) soft dots into the low-res mask
-      const mw = mask.width, mh = mask.height;
-      mctx.clearRect(0, 0, mw, mh);
-      mctx.globalCompositeOperation = "lighter";
-      const base = Math.max(70, Math.min(W, H) * 0.17) * SCALE;
-      const dot = (px, py, r, a) => {
-        if (r <= 0.5 || a <= 0.002) return;
-        const x = px * SCALE, y = py * SCALE;
-        const g = mctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(255,255,255,${a})`);
-        g.addColorStop(1, "rgba(255,255,255,0)");
-        mctx.fillStyle = g;
-        mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill();
-      };
-      for (const p of pts) {
-        const life = smooth(Math.max(0, 1 - (t - p.t) / LIFE));
-        dot(p.x, p.y, base * (0.35 + 0.65 * life), 0.55 * life);
-      }
-      dot(hx, hy, base * 1.15, 0.9 * smooth(Math.min(1, headR)));
-      mctx.globalCompositeOperation = "source-over";
-      // 2) threshold -> liquid blob with a soft, anti-aliased edge
-      const im = mctx.getImageData(0, 0, mw, mh), d = im.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const v = d[i + 3];
-        const a = v < 70 ? 0 : v > 110 ? 255 : ((v - 70) / 40) * 255;
-        d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = a;
-      }
-      mctx.putImageData(im, 0, 0);
-
-      // 3) upscale mask, then paint wall tone + colour photo through it
-      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(mask, 0, 0, cv.width, cv.height);
-      ctx.globalCompositeOperation = "source-in";
-      if (hero.classList.contains("hero--cutout")) { ctx.fillStyle = WALL; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalCompositeOperation = "source-atop"; }
-      // figure is centred (left:50% + translateX(-50%)); offsetTop is unaffected by transforms
-      const fw = fig.offsetWidth, fh = fig.offsetHeight;
-      ctx.drawImage(colorFig, ((W - fw) / 2) * dpr, fig.offsetTop * dpr, fw * dpr, fh * dpr);
-      // 4) the name turns into a yellow outline inside the blob, the colour photo shows through the letters
-      if (nameLayer.width) ctx.drawImage(nameLayer, 0, 0);
-      ctx.globalCompositeOperation = "source-over";
-    };
-    requestAnimationFrame(loop);
-  })();
-  $("[data-roleline]").textContent = S.roles.join(" · ");
-  $("[data-locline]").textContent = `Based in ${S.location} - ${S.available ? "open to freelance" : "currently booked"}`;
+  /* ---------- hero (the moving parts are in hero.js) ---------- */
+  const portraitSrc = S.portrait;
+  $("[data-portrait]").innerHTML = `<img class="hero__gray" src="${esc(portraitSrc)}" alt="Portrait of ${esc(S.name)}" fetchpriority="high">`;
+  $("[data-roleline]").innerHTML = S.roles.map((r) => `<span>${esc(r)}</span>`).join("");
+  $("[data-locline]").innerHTML = `<span>Based in ${esc(S.location)}</span><span>${S.available ? "Open to freelance" : "Currently booked"}</span>`;
   const nameEl = $("[data-wordmark]");
-  nameEl.innerHTML = [...S.name].map((c, i) => `<span style="transition-delay:${0.2 + i * 0.05}s">${c === " " ? "&nbsp;" : esc(c)}</span>`).join("");
+  nameEl.innerHTML = [...S.name].map((c, i) => `<span aria-hidden="true" style="transition-delay:${0.2 + i * 0.05}s">${c === " " ? "&nbsp;" : esc(c)}</span>`).join("");
   nameEl.setAttribute("aria-label", S.name);
-  // Fit the name to ~92% of the viewport width (Kern fills the screen edge to edge)
   const fitName = () => {
     nameEl.style.fontSize = "100px";
-    const w = nameEl.scrollWidth;
-    const target = Math.min(innerWidth * 0.94, innerHeight * 1.6);
-    nameEl.style.fontSize = (100 * target) / w + "px";
+    nameEl.style.fontSize = (100 * Math.min(innerWidth * 0.94, innerHeight * 1.6)) / nameEl.scrollWidth + "px";
   };
-  document.fonts ? document.fonts.ready.then(fitName) : fitName();
   fitName();
+  document.fonts && document.fonts.ready.then(fitName);
+  document.fonts && document.fonts.addEventListener && document.fonts.addEventListener("loadingdone", fitName);
   addEventListener("resize", fitName);
 
-  /* ---------- Kern pill menu ---------- */
+  /* ---------- menu ---------- */
   const pill = $("[data-pill]");
   const pillBtn = $(".pill__head", pill);
+  const pillMenu = $(".pill__menu", pill);
   const setPill = (open) => {
     pill.classList.toggle("open", open);
     pillBtn.setAttribute("aria-expanded", open);
+    pillMenu.inert = !open;                       // closed menu links can't be reached with Tab
   };
   pillBtn.addEventListener("click", () => setPill(!pill.classList.contains("open")));
   pill.addEventListener("click", (e) => e.target.closest(".pill__nav a") && setPill(false));
   document.addEventListener("click", (e) => !pill.contains(e.target) && setPill(false));
-  addEventListener("keydown", (e) => e.key === "Escape" && setPill(false));
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && pill.classList.contains("open")) { setPill(false); pillBtn.focus(); } });
 
-
-  /* ---------- work index + filters ---------- */
-  // section chips: exactly one section is shown at a time (starts on the first section that has videos)
+  /* ---------- films: a justified wall of frames ---------- */
   const filters = $("[data-filters]");
-  const firstCat = S.categories.find((c) => S.projects.some((p) => p.category === c)) || S.categories[0];
-  filters.innerHTML = S.categories
-    .map((c) => {
-      const n = S.projects.filter((p) => p.category === c).length;
-      return `<button class="chip${n ? "" : " chip--empty"}" aria-pressed="${c === firstCat}" data-cat="${esc(c)}">${esc(c)}<sup>${n}</sup></button>`;
-    })
+  const cats = S.categories.filter((c) => S.projects.some((p) => p.category === c));   // no empty filters
+  filters.innerHTML = ["All", ...cats]
+    .map((c, i) => `<button class="chip" aria-pressed="${!i}" data-cat="${esc(c)}">${esc(c)} <span>${i ? S.projects.filter((p) => p.category === c).length : S.projects.length}</span></button>`)
     .join("");
+  $("[data-work-note]").textContent = finePointer ? "Hover a frame to watch it. Click for sound." : "Tap a frame to watch it.";
 
   const index = $("[data-index]");
-  index.innerHTML = S.projects
-    .map(
-      (p, i) => `
-      <li class="index__item reveal" data-cat="${esc(p.category)}">
-        <button class="index__btn" data-i="${i}" data-sub="${[p.category, p.year].filter(Boolean).map(esc).join(" · ")}">
-          <span class="index__thumb">${frame(p.thumb, "", i, p.title)}</span>
-          <span class="index__num">${pad(i + 1)}</span>
-          <span class="index__title">${esc(p.title)}</span>
-          <span class="index__meta">${esc(p.category)}</span>
-          <span class="index__meta index__meta--role">${esc(p.role)}</span>
-          <span class="index__year">${esc(p.year)}</span>
-        </button>
-      </li>`
-    )
-    .join("") + `<li class="index__empty" hidden><span class="mono">[ new work coming soon ]</span></li>`;
-
-  const showSection = (cat) => {
+  const wall = S.projects;
+  const AR = (p) => (isTall(p) ? 9 / 16 : 16 / 9);
+  const shots = wall.map((p, i) => {
+    const el = document.createElement("div");
+    el.className = "shot"; el.setAttribute("role", "listitem"); el.style.setProperty("--ar", AR(p).toFixed(4));
+    el.innerHTML = `<button class="shot__btn" data-i="${i}" aria-label="Play ${esc(p.title)}, ${esc(p.category)}">
+          <span class="shot__media">${frame(p.thumb, "", i, "")}</span>
+          <span class="shot__cap"><b>${esc(p.title)}</b><span>${esc(p.category)}</span></span>
+        </button>`;
+    return el;
+  });
+  // Every row fills the full width and all rows end up about the same height:
+  // deal the wide frames out one per row, then give each tall frame to the emptiest row.
+  let curCat = "All";
+  const layoutWall = () => {
+    const list = wall.map((p, i) => i).filter((i) => curCat === "All" || wall[i].category === curCat);
+    const wide = list.filter((i) => !isTall(wall[i])), tall = list.filter((i) => isTall(wall[i]));
+    const bw = index.clientWidth, target = bw < 700 ? 1.125 : bw < 1000 ? 2.6 : 3.6;      // width / height of one row
+    const total = list.reduce((n, i) => n + AR(wall[i]), 0), rows = [];
+    if (bw < 700) {                                        // phones: one wide, or two tall (an odd one joins the last pair)
+      while (wide.length || tall.length) { if (tall.length) rows.push(tall.splice(0, tall.length === 3 ? 3 : 2)); if (wide.length) rows.push(wide.splice(0, 1)); }
+    } else {
+      const n = Math.max(1, Math.round(total / target));
+      for (let r = 0; r < n; r++) rows.push([]);
+      const sum = (r) => r.reduce((v, i) => v + AR(wall[i]), 0);
+      wide.forEach((i, k) => rows[Math.floor(k / n) % 2 ? n - 1 - (k % n) : k % n].push(i));
+      tall.forEach((i) => { const r = rows.reduce((a, b) => (sum(b) < sum(a) - 0.001 ? b : a)); r.push(i); });
+      rows.forEach((r, k) => { if (r.length > 1 && k % 3) r.splice(Math.min(k % 3 === 1 ? r.length - 1 : 1, r.length - 1), 0, r.shift()); });   // wide frame changes place row to row
+    }
+    index.replaceChildren(...rows.filter((r) => r.length).map((r) => {
+      const row = document.createElement("div"); row.className = "bin__row"; row.setAttribute("role", "presentation");
+      row.append(...r.map((i) => shots[i]));
+      const s = r.reduce((v, i) => v + AR(wall[i]), 0);
+      if (s < target * 0.8) { const pad = document.createElement("i"); pad.style.flex = `${(target - s).toFixed(3)} 1 0`; row.append(pad); }   // short row: keep normal size
+      return row;
+    }));
+  };
+  layoutWall();
+  let wallW = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== wallW) { wallW = innerWidth; layoutWall(); } });
+  const applyFilter = (cat) => {
+    curCat = cat;
     $$(".chip", filters).forEach((c) => c.setAttribute("aria-pressed", c.dataset.cat === cat));
-    let shown = 0;
-    $$(".index__item", index).forEach((li) => {
-      li.hidden = li.dataset.cat !== cat;
-      if (!li.hidden) {
-        shown++;
-        li.querySelector(".index__num").textContent = pad(shown);   // numbering restarts per section
-        li.classList.add("in");
-      }
-    });
-    $(".index__empty", index).hidden = shown > 0;
+    layoutWall();
   };
   filters.addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
-    if (b) showSection(b.dataset.cat);
+    if (!b || b.getAttribute("aria-pressed") === "true") return;
+    if (!document.startViewTransition || reduceMotion) return applyFilter(b.dataset.cat);
+    shots.forEach((li, i) => (li.style.viewTransitionName = `shot-${i}`));     // frames fly to their new place
+    const vt = document.startViewTransition(() => applyFilter(b.dataset.cat));
+    vt.finished.finally(() => shots.forEach((li) => (li.style.viewTransitionName = "")));
   });
-  showSection(firstCat);
-
   index.addEventListener("click", (e) => {
-    const b = e.target.closest(".index__btn");
-    if (!b) return;
-    const p = S.projects[b.dataset.i];
-    // Instagram doesn't allow its reels to play inside other sites -> open the reel on Instagram
-    if (/instagram\.com\//.test(p.video || "")) return window.open(p.video, "_blank", "noopener");
-    openLightbox({ video: p.video, poster: p.thumb, caption: [p.title, p.category, p.role].filter(Boolean).join(" · ") });
+    const b = e.target.closest(".shot__btn");
+    if (b) { stopPreview(); playItem(wall[b.dataset.i]); }
   });
 
-  // Cursor bubble + floating preview on desktop
-  if (finePointer) {
-    const cursor = $(".cursor");
-    const prev = $(".hover-preview");
-    const prevInner = $(".hover-preview__inner");
-    let x = 0, y = 0, cx = 0, cy = 0, px = 0, py = 0;
-    addEventListener("mousemove", (e) => { x = e.clientX; y = e.clientY; }, { passive: true });
-    const loop = () => {
-      cx += (x - cx) * 0.25; cy += (y - cy) * 0.25;
-      px += (x - px) * 0.12; py += (y - py) * 0.12;
-      cursor.style.translate = `${cx}px ${cy}px`;
-      prev.style.translate = `${px}px ${py}px`;
-      requestAnimationFrame(loop);
-    };
-    loop();
-    index.addEventListener("mouseover", (e) => {
-      const b = e.target.closest(".index__btn");
-      if (!b) return;
-      const i = +b.dataset.i;
-      prevInner.innerHTML = frame(S.projects[i].thumb, S.projects[i].category, i);
-      prev.classList.toggle("is-vertical", /\/shorts\/|instagram\.com\//.test(S.projects[i].video || ""));
-      prev.classList.add("on");
-      cursor.classList.add("on");
+  // hover = the film really plays, muted, inside its own frame. One player serves every frame:
+  // the first hover starts it up, after that a film is on screen in about a third of a second.
+  const live = document.createElement("div");
+  live.className = "live"; live.inert = true;
+  live.innerHTML = `<div class="live__film"><div data-pv></div><span class="shot__cap"></span></div><span class="live__dot"><b></b></span>`;
+  index.after(live);
+  const canPreview = finePointer && !reduceMotion && !(navigator.connection && navigator.connection.saveData);
+  let pv = null, pvReady = false, want = "", pvTimer = 0, dotTimer = 0;
+  const cue = () => pv.loadVideoById({ videoId: want, startSeconds: 2 });
+  const stopPreview = () => {
+    clearTimeout(pvTimer); clearTimeout(dotTimer);
+    want = ""; live.className = "live";
+    if (pvReady) pv.pauseVideo();
+  };
+  const pvState = ({ data }) => {
+    if (!want) { if (data === 1) pv.pauseVideo(); return; }            // the pointer left while it was loading
+    if (data === 0) cue();                                             // loop
+    clearTimeout(dotTimer); live.classList.remove("clear");
+    if (data !== 1 || !pv.getVideoUrl().includes(want)) return;
+    live.classList.add("on");
+    dotTimer = setTimeout(() => live.classList.add("clear"), 5000);    // YouTube shows its own pause button first: the yellow dot sits on top of it until it is gone
+  };
+  const bootPreview = () => {
+    const first = want;
+    pv = {};                                                           // starting: don't start a second one
+    loadYT().then((YT) => {
+      pv = new YT.Player($("[data-pv]", live), {
+        videoId: first,
+        host: "https://www.youtube-nocookie.com",
+        playerVars: { autoplay: 1, mute: 1, controls: 0, start: 2, playsinline: 1, rel: 0, iv_load_policy: 3, disablekb: 1, fs: 0 },
+        events: {
+          onReady: () => {
+            pvReady = true; pv.mute(); pv.getIframe().tabIndex = -1;
+            if (want === first) pv.playVideo(); else if (want) cue(); else pv.pauseVideo();
+          },
+          onStateChange: pvState,
+          onError: () => live.classList.remove("on", "clear"),
+        },
+      });
     });
-    index.addEventListener("mouseleave", () => { prev.classList.remove("on"); cursor.classList.remove("on"); });
+  };
+  const startPreview = (btn) => {
+    stopPreview();
+    const p = wall[btn.dataset.i], insta = /instagram/.test(p.video || ""), id = !insta && ytId(p.video);
+    const a = btn.getBoundingClientRect(), b = live.parentElement.getBoundingClientRect();
+    Object.assign(live.style, { left: a.left - b.left + "px", top: a.top - b.top + "px", width: a.width + "px", height: a.height + "px" });
+    $(".live__dot b", live).textContent = insta ? "Open" : "Play";
+    $(".shot__cap", live).innerHTML = $(".shot__cap", btn).innerHTML;
+    void live.offsetWidth;                                             // so the dot pops in on every frame
+    live.classList.add("near");
+    if (id && canPreview) pvTimer = setTimeout(() => { want = id; pvReady ? cue() : pv || bootPreview(); }, 260);
+  };
+  if (finePointer) {
+    index.addEventListener("pointerover", (e) => {
+      const b = e.target.closest(".shot__btn");
+      if (b && !b.contains(e.relatedTarget)) startPreview(b);
+    });
+    index.addEventListener("pointerout", (e) => {
+      const b = e.target.closest(".shot__btn");
+      if (b && !b.contains(e.relatedTarget)) stopPreview();
+    });
+    addEventListener("resize", stopPreview);
   }
 
   /* ---------- colour grade slider ---------- */
@@ -550,7 +431,7 @@
         <span class="gcard__frame">${frame(g.src, "", i + 11, g.caption)}</span>
         <span class="gcard__play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
         <span class="gcard__meta">
-          <span class="mono">[${pad(i + 1, 2)}] ${esc(g.genre || "")}</span>
+          <span>${esc(g.genre || "")}</span>
           <span class="gcard__title">${esc(g.caption)}</span>
         </span>
       </button>`
@@ -558,29 +439,51 @@
     .join("");
   genreTrack.addEventListener("click", (e) => {
     const f = e.target.closest(".gcard");
-    if (!f) return;
-    const g = S.stills[f.dataset.s];
-    if (g.video && /instagram\.com\//.test(g.video)) return window.open(g.video, "_blank", "noopener");
-    if (g.video) openLightbox({ video: g.video, poster: g.src, caption: [g.caption, g.genre].filter(Boolean).join(" · ") });
-    else if (g.src) openLightbox({ image: g.src, caption: g.caption });
+    if (f) playItem(S.stills[f.dataset.s]);
   });
 
-  /* ---------- websites ---------- */
-  $("[data-sites]").innerHTML = S.websites
-    .map((w, i) => {
-      const host = w.url && w.url !== "#" ? w.url.replace(/^https?:\/\//, "").replace(/\/$/, "") : "yoursite.com";
-      return `<a class="site reveal" href="${esc(w.url || "#")}" ${w.url && w.url !== "#" ? 'target="_blank" rel="noopener"' : ""}>
-        <div class="site__browser">
-          <div class="site__bar"><i></i><i></i><i></i><span class="site__url">${esc(host)}</span></div>
-          <div class="site__shot">${frame(w.thumb, "Website screenshot", i + 23, w.title)}</div>
+  /* ---------- websites: every site takes over the screen (scroll logic in motion.js) ---------- */
+  $("[data-web-intro]").innerHTML = esc(S.webIntro).replace(/(\S+)$/, "<em>$1</em>");
+  const hostOf = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const clip = (src, poster, label) => src
+    ? `<video muted loop playsinline preload="none" poster="${esc(poster)}" data-src="${esc(src)}" aria-label="${esc(label)}"></video>`
+    : `<img src="${esc(poster)}" alt="${esc(label)}" loading="lazy">`;
+  $("[data-web-stage]").insertAdjacentHTML("beforeend", S.websites.map((w, i) => {
+    const t = w.theme || {};
+    return `<article class="world" data-world style="--w-bg:${t.bg};--w-ink:${t.ink};--w-accent:${t.accent};--w-accent-ink:${t.accentInk};--w-font:${esc(t.font)};z-index:${i + 1}">
+      <div class="world__in">
+        <div class="world__text">
+          <h3 class="world__title">${esc(w.title)}</h3>
+          <p class="world__about">${esc(w.about)}</p>
+          <p class="world__type">${esc(w.type)}, ${esc(w.year)}</p>
+          <a class="world__go" href="${esc(w.url)}" target="_blank" rel="noopener">Visit ${esc(hostOf(w.url))} <span aria-hidden="true">↗</span></a>
         </div>
-        <div class="site__info">
-          <div><div class="site__title">${esc(w.title)}<span>↗</span></div><div class="site__meta">${esc(w.type)}</div></div>
-          <span class="mono dim">${[w.stack, w.year].filter(Boolean).map(esc).join(" · ")}</span>
-        </div>
-      </a>`;
-    })
-    .join("");
+        <a class="world__show" href="${esc(w.url)}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+          <span class="screen screen--desk">
+            <span class="screen__bar"><i></i><i></i><i></i><span>${esc(hostOf(w.url))}</span></span>
+            <span class="screen__view">${clip(w.video, w.poster, `${w.title} on a computer`)}</span>
+          </span>
+          <span class="screen screen--phone"><span class="screen__view">${clip(w.phone, w.phonePoster, `${w.title} on a phone`)}</span></span>
+        </a>
+      </div>
+      ${w.window ? `<img class="world__window" src="${esc(w.window)}" alt="" loading="lazy">` : ""}
+    </article>`;
+  }).join(""));
+  $("[data-web]").style.setProperty("--n", S.websites.length);
+  if (finePointer) $$(".world__show").forEach((a) => {
+    a.addEventListener("pointerenter", () => cursor.show("Visit"));
+    a.addEventListener("pointerleave", () => cursor.hide());
+  });
+  // recordings load and play only while they are on screen
+  const vio = new IntersectionObserver((es) => es.forEach((en) => {
+    const v = en.target;
+    if (en.isIntersecting && !reduceMotion) {
+      if (!v.src) v.src = v.dataset.src;
+      if (v.closest(".world").style.visibility !== "hidden") v.play().catch(() => {});
+    }
+    else v.pause();
+  }), { rootMargin: "40% 0px" });
+  $$(".world video").forEach((v) => vio.observe(v));
 
   /* ---------- about + stats ---------- */
   $("[data-about]").textContent = S.about;
@@ -590,7 +493,7 @@
 
   /* ---------- services ---------- */
   $("[data-services]").innerHTML = S.services
-    .map((s, i) => `<li class="service reveal"><span class="service__num">${pad(i + 1, 2)}</span><span class="service__name">${esc(s.name)}</span><span class="service__detail">${esc(s.detail)}</span></li>`)
+    .map((s, i) => `<li class="service reveal"><span class="service__name">${esc(s.name)}</span><span class="service__detail">${esc(s.detail)}</span></li>`)
     .join("");
 
   /* ---------- brands ---------- */
@@ -599,10 +502,9 @@
       const tag = b.url ? "a" : "div";
       const link = b.url ? ` href="${esc(b.url)}" target="_blank" rel="noopener"` : "";
       return `<${tag} class="brand reveal"${link}>
-        <span class="brand__num mono">${pad(i + 1, 2)}</span>
         <span class="brand__logo">${b.logo ? `<img src="${esc(b.logo)}" alt="${esc(b.name)} logo" loading="lazy">` : ""}</span>
         <span class="brand__name">${esc(b.name)}</span>
-        <span class="brand__kind mono">${esc(b.kind || "")}${b.url ? " ↗" : ""}</span>
+        <span class="brand__kind">${esc(b.kind || "")}${b.url ? " ↗" : ""}</span>
       </${tag}>`;
     })
     .join("");
@@ -621,11 +523,10 @@
       .map((r, i) => `<a class="reel reveal" href="${esc(r.url)}" target="_blank" rel="noopener" aria-label="Watch reel ${i + 1} on Instagram: ${esc(r.audio || "")}">
           <span class="reel__media">${frame(r.cover, "", i + 41, "Reel cover")}</span>
           <span class="reel__shade"></span>
-          <span class="reel__top mono"><span>[${pad(i + 1, 2)}]</span><span>Reel</span></span>
           <span class="reel__play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg></span>
           <span class="reel__bottom">
             ${r.likes ? `<span class="reel__likes">${esc(r.likes)}<small>likes</small></span>` : ""}
-            ${r.audio ? `<span class="reel__audio mono">♪ ${esc(r.audio)}</span>` : ""}
+            ${r.audio ? `<span class="reel__audio">♪ ${esc(r.audio)}</span>` : ""}
           </span>
         </a>`)
       .join("");
@@ -641,7 +542,6 @@
     .map(
       (f, i) => `<div class="faq__item">
         <button class="faq__q" aria-expanded="false" id="fq${i}" aria-controls="fa${i}">
-          <span class="faq__num">[${pad(i + 1, 2)}]</span><span class="faq__tag">${esc(f.tag)}</span>
           <span class="faq__text">${esc(f.q)}</span><span class="faq__icon" aria-hidden="true"></span>
         </button>
         <div class="faq__a" id="fa${i}" role="region" aria-labelledby="fq${i}"><div><p>${esc(f.a)}</p></div></div>
@@ -657,16 +557,38 @@
     q.setAttribute("aria-expanded", open);
   });
 
-  /* ---------- contact + footer ---------- */
+  /* ---------- contact: quick brief -> WhatsApp or email ---------- */
   $$("[data-email]").forEach((m) => { m.href = `mailto:${S.email}`; m.textContent = S.email; });
   $$("[data-socials]").forEach((n) => (n.innerHTML = S.socials.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join("")));
+  const brief = $("[data-brief]");
+  const mkChips = (list, name, type) => list.map((v) => `<label class="opt"><input type="${type}" name="${name}" value="${esc(v)}"><span>${esc(v)}</span></label>`).join("");
+  $("[data-brief-need]").innerHTML = mkChips(S.brief.need, "need", "checkbox");
+  $("[data-brief-when]").innerHTML = mkChips(S.brief.when, "when", "radio");
+  const briefText = () => {
+    const f = new FormData(brief), need = f.getAll("need"), when = f.get("when"), note = $("[data-brief-note]").value.trim();
+    return [`Hi ${S.name}!`, need.length ? `I need: ${need.join(", ")}.` : "I have a project in mind.", when ? `Timeline: ${when.toLowerCase()}.` : "", note].filter(Boolean).join("\n");
+  };
+  const syncMail = () => ($("[data-brief-mail]").href = `mailto:${S.email}?subject=${encodeURIComponent("New project")}&body=${encodeURIComponent(briefText())}`);
+  brief.addEventListener("input", syncMail);
+  syncMail();
+  brief.addEventListener("submit", (e) => {
+    e.preventDefault();
+    window.open(`https://wa.me/${S.phone.replace(/\D/g, "")}?text=${encodeURIComponent(briefText())}`, "_blank", "noopener");
+  });
+  const copyBtn = $("[data-copy]");
+  copyBtn.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(S.email); copyBtn.textContent = "Copied"; }
+    catch (_) { copyBtn.textContent = "Press Ctrl+C on the address"; }
+    setTimeout(() => (copyBtn.textContent = "Copy address"), 1800);
+  });
 
   /* ---------- shared scroll helpers ---------- */
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  // visible height above the timeline bar
+  const viewH = () => innerHeight - $("[data-tl]").offsetHeight;
   const progressOf = (el) => {
     const r = el.getBoundingClientRect();
-    return clamp01(-r.top / (r.height - innerHeight));
+    return clamp01(-r.top / (r.height - viewH()));
   };
   const watch = (el, cb) => {
     let on = false;
@@ -690,7 +612,7 @@
     const size = () => {
       genreTrack.style.paddingLeft = `${Math.max(16, (innerWidth - cards[0].offsetWidth) / 2)}px`;
       genreTrack.style.paddingRight = `${Math.max(16, (innerWidth - cards[cards.length - 1].offsetWidth) / 2)}px`;
-      sec.style.height = `${innerHeight + Math.max(0, genreTrack.scrollWidth - innerWidth) + innerHeight * 0.6}px`;
+      sec.style.height = `${innerHeight + Math.max(0, genreTrack.scrollWidth - innerWidth) + innerHeight * 0.25}px`;
     };
     size();
     addEventListener("resize", size);
@@ -722,6 +644,8 @@
         idx.textContent = pad(best + 1, 2);
         word.classList.remove("in"); void word.offsetWidth;
         word.textContent = S.stills[best].genre || "";
+        word.style.fontSize = "100px";                                  // always fits the screen, edge to edge
+        word.style.fontSize = Math.min((100 * innerWidth * 0.96) / word.offsetWidth, innerHeight * 0.5) + "px";
         word.classList.add("in");
       }
     });
@@ -732,12 +656,7 @@
   // s<0 recede up & shrink (slight blur), s>0 come toward the camera, grow & blur heavily.
   const ring = $("[data-ring]");
   const ringTrack = $("[data-ring-track]");
-  const ringItems = (S.cinema.frames && S.cinema.frames.length
-    ? S.cinema.frames.map((f) => ({ src: f.src, label: f.caption, video: f.video, caption: f.caption }))
-    : [
-        ...S.stills.map((s) => ({ src: s.src, label: s.caption, image: s.src })),
-        ...S.projects.map((p) => ({ src: p.thumb, label: p.title, video: p.video, caption: p.title })),
-      ]);
+  const ringItems = [...S.cinema.frames];
   while (ringItems.length < 10) ringItems.push(...ringItems.slice(0, 10 - ringItems.length));
   const RN = ringItems.length;
   $("[data-ring-title]").innerHTML = S.cinema.title.map(esc).join("<br>");
@@ -752,14 +671,13 @@
   new IntersectionObserver(([e]) => e.isIntersecting && ring.classList.add("text-in"), { threshold: 0.25 }).observe(ring);
 
   ringTrack.innerHTML = ringItems
-    .map((it, i) => `<div class="ring__card" data-r="${i}">${frame(it.src, "", i + 5, it.label)}</div>`)
+    .map((it, i) => `<div class="ring__card" data-r="${i}">${frame(it.src, "", i + 5, it.caption)}</div>`)
     .join("");
   const ringCards = $$(".ring__card", ringTrack);
   ringTrack.addEventListener("click", (e) => {
     const c = e.target.closest(".ring__card");
     if (!c) return;
-    const it = ringItems[c.dataset.r];
-    it.image ? openLightbox({ image: it.image, caption: it.label }) : openLightbox({ video: it.video, poster: it.src, caption: it.caption });
+    playItem(ringItems[c.dataset.r]);
   });
   const blurOK = !reduceMotion;
   let ringOff = 0, ringLast = 0, ringDrift = 0, ringHover = -1;
@@ -767,18 +685,18 @@
   const lift = ringCards.map(() => 0);
   ringTrack.addEventListener("pointerover", (e) => {
     const c = e.target.closest(".ring__card");
-    if (c && e.pointerType !== "touch") ringHover = +c.dataset.r;
+    if (c && e.pointerType !== "touch") { ringHover = +c.dataset.r; cursor.show("Play"); }
   });
   ringTrack.addEventListener("pointerout", (e) => {
     const c = e.target.closest(".ring__card");
-    if (c && !c.contains(e.relatedTarget)) ringHover = -1;
+    if (c && !c.contains(e.relatedTarget)) { ringHover = -1; cursor.hide(); }
   });
   watch(ring, (t) => {
     const dt = ringLast ? Math.min(0.05, t - ringLast) : 0;
     ringLast = t;
     // scroll drives the stack, plus a slow drift so it's alive when idle; eased for smoothness
     if (ringHover < 0 && !reduceMotion) ringDrift += dt * 0.12;
-    const target = progressOf(ring) * 9 + ringDrift;
+    const target = progressOf(ring) * 7 + ringDrift;
     ringOff += (target - ringOff) * (1 - Math.pow(0.002, dt || 0.016));
     const cw = ringCards[0].offsetWidth, chh = ringCards[0].offsetHeight;
     const gapY = chh * 0.6, gapZ = cw * 0.3;
@@ -797,84 +715,11 @@
         `rotateX(${(9 * (1 - e)).toFixed(2)}deg) scale(${(1 + e * 0.06).toFixed(4)})`;
       c.style.boxShadow = e > 0.01 ? `0 ${(30 * e).toFixed(1)}px ${(70 * e).toFixed(1)}px rgba(0,0,0,${(0.55 * e).toFixed(3)})` : "";
       if (blurOK) {
-        const b = (s > 0.25 ? (s - 0.25) * 9 : s < -0.6 ? (-s - 0.6) * 1.6 : 0) * (1 - e);
-        c.style.filter = b > 0.05 ? `blur(${Math.min(22, b).toFixed(1)}px)` : "none";
+        const b = (s > 0.9 ? (s - 0.9) * 7 : 0) * (1 - e);
+        c.style.filter = b > 0.05 ? `blur(${Math.min(12, b).toFixed(1)}px)` : "none";
       }
     });
   });
-
-  /* ---------- Titarvl: cards fanned 360° around one diagonal spine ---------- */
-  // Every card shares one hinge edge on a tilted spine (like pages of a book opened all the way round).
-  // All cards are the same size; each one is a different film (front and back), and clicking plays it.
-  const burst = $("[data-burst]");
-  const burstRot = $("[data-burst-rot]");
-  const films = S.projects.filter((p) => p.thumb && p.category !== "Documentary");
-  const BN = Math.max(1, Math.min(10, Math.floor(films.length / 2)));
-  const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
-  const pages = Array.from({ length: BN }, (_, i) => ({
-    ang: (i * 360) / BN + (rnd(i, 1) - 0.5) * 14,   // spacing round the spine
-    slide: (rnd(i, 3) - 0.5) * 0.3,                  // slight shift up/down the spine
-  }));
-  // fronts = even films, backs = odd films -> 2 x BN different films, no repeats
-  const film = (k) => films[k % films.length];
-  burstRot.innerHTML = pages.map((pg, i) => {
-    const f = film(i * 2), bk = film(i * 2 + 1);
-    return `<div class="burst__card" role="button" tabindex="-1" aria-label="Play ${esc(f.title)}">
-      <span class="burst__face" data-film="${films.indexOf(f)}">${frame(f.thumb, "", i * 3 + 2, f.title)}</span>
-      <span class="burst__face burst__face--back" data-film="${films.indexOf(bk)}">${frame(bk.thumb, "", i * 3 + 5, bk.title)}</span>
-    </div>`;
-  }).join("");
-  burstRot.addEventListener("click", (e) => {
-    const face = e.target.closest("[data-film]");
-    if (!face) return;
-    const p = films[face.dataset.film];
-    if (/instagram\.com\//.test(p.video || "")) return window.open(p.video, "_blank", "noopener");
-    openLightbox({ video: p.video, poster: p.thumb, caption: [p.title, p.category].filter(Boolean).join(" · ") });
-  });
-  const burstCards = $$(".burst__card", burstRot);
-  let burstSpin = 0, burstLast = 0;
-  watch(burst, (t) => {
-    const dt = burstLast ? Math.min(0.05, t - burstLast) : 0.016;
-    burstLast = t;
-    const p = progressOf(burst);
-    const target = p * 260 + (reduceMotion ? 0 : t * 10);
-    burstSpin += (target - burstSpin) * (1 - Math.pow(0.002, dt));
-    // spine leans "\" ~24°, viewed obliquely from slightly above; spin happens around the spine
-    burstRot.style.transform = `rotateZ(-24deg) rotateX(${(-28 + p * 12).toFixed(2)}deg) rotateY(${burstSpin.toFixed(2)}deg)`;
-    const H = burstCards[0].offsetHeight;
-    burstCards.forEach((c, i) => {
-      const pg = pages[i];
-      c.style.transform = `translateY(${(pg.slide * H).toFixed(1)}px) rotateY(${pg.ang.toFixed(2)}deg)`;
-    });
-  });
-  $("[data-web-intro]").innerHTML = esc(S.webIntro).replace(/(\S+)$/, "<em>$1</em>");
-
-  /* ---------- top bar theme + dock ---------- */
-  const topbar = $("[data-topbar]");
-  const light = $("[data-light]");
-  const dock = $("[data-dock]");
-  const glider = $(".dock__glider", dock);
-  const dockLinks = $$("a", dock);
-  const moveGlider = (a) => {
-    dockLinks.forEach((l) => l.classList.toggle("active", l === a));
-    glider.style.width = a.offsetWidth + "px";
-    glider.style.transform = `translateX(${a.offsetLeft}px)`;
-  };
-  const secs = dockLinks.map((a) => document.getElementById(a.dataset.sec)).filter(Boolean);
-  const onScroll = () => {
-    const r = light.getBoundingClientRect();
-    if (!document.documentElement.classList.contains("motion")) topbar.classList.toggle("on-hero", $(".hero").getBoundingClientRect().bottom > 40);
-    const rr = ring.getBoundingClientRect();
-    topbar.classList.toggle("on-dark", rr.top <= 40 && rr.bottom >= 40);
-    dock.classList.toggle("show", scrollY > innerHeight * 0.5);
-    let cur = secs[0];
-    for (const s of secs) if (s.getBoundingClientRect().top <= innerHeight * 0.4) cur = s;
-    const link = dockLinks.find((a) => a.dataset.sec === cur.id);
-    if (link && !link.classList.contains("active")) moveGlider(link);
-  };
-  addEventListener("scroll", onScroll, { passive: true });
-  addEventListener("resize", () => { const a = $(".active", dock); a && moveGlider(a); });
-  onScroll();
 
   /* ---------- reveal + counters ---------- */
   const countUp = (el) => {
@@ -913,12 +758,16 @@
     document.body.classList.remove("is-loading");
     document.body.style.overflow = "";
     document.body.classList.add("is-ready");
+    dispatchEvent(new Event("site:ready"));
     setTimeout(() => loader && loader.remove(), 1200);
   };
   document.body.classList.add("is-loading");
   const scene = $("[data-loader-scene]");
   if (scene) scene.style.backgroundImage = `url("${portraitSrc}")`;
-  if (!loader || reduce) {
+  // the camera intro plays once per visit, and never when a link points at a section
+  let seen = false;
+  try { seen = !!sessionStorage.getItem("intro"); sessionStorage.setItem("intro", "1"); } catch (_) {}
+  if (!loader || reduce || seen || location.hash.length > 1) {
     loader && loader.remove();
     finish();
   } else {

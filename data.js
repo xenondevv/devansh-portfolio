@@ -13,6 +13,7 @@
 
 window.SITE = {
   name: "Devansh",
+  fullName: "Devansh Dev Singh",
   roles: ["Video Editor", "Cinematographer", "Web Designer"],
   tagline: "I cut, shoot and build stories that move on screen and on the web.",
   location: "India",
@@ -24,31 +25,42 @@ window.SITE = {
   // HERO (Kern style): a portrait of you. Shown in black & white automatically.
   // Best: plain light wall behind you, face centred, ~2400px wide. e.g. "assets/portrait.jpg"
   portrait: "assets/portrait-cutout.webp",
-  // Full showreel opened by the "Play reel" button (YouTube/Vimeo/Drive/mp4).
-  showreelFull: "",
+  // HERO ORBIT: small cards that circle the portrait. Clicking one plays the video, or jumps to a section (go).
+  // src: ~420px tall images in assets/orbit (portrait 3:4 or wide 16:9). Mix tall and wide for rhythm.
+  orbit: [
+    { src: "assets/orbit/big-news.webp", title: "Website Launch", video: "https://youtube.com/shorts/Gl_tMVKmdLk" },
+    { src: "assets/orbit/bare-essence.webp", title: "Bare Essence", go: "#web" },
+    { src: "assets/orbit/amethyst.webp", title: "Amethyst Tree", video: "https://youtube.com/shorts/xplnraqJtlU" },
+    { src: "assets/orbit/day-1.webp", title: "Day 1", video: "https://youtube.com/shorts/scspENbi9-4" },
+    { src: "assets/orbit/garden.webp", title: "Garden Suite Walkthrough", video: "https://youtu.be/lBs5jUGvbig" },
+    { src: "assets/orbit/teaser.webp", title: "Animated Teaser", video: "https://youtube.com/shorts/2iaiRUA-E1E" },
+    { src: "assets/orbit/karva-chauth.webp", title: "Karva Chauth", video: "https://youtube.com/shorts/JFZAYHe2vrM" },
+    { src: "assets/orbit/pratihara.webp", title: "Pratihāra", video: "https://youtu.be/d5zRCz6WAvk" },
+    { src: "assets/orbit/install.webp", title: "Clean, Safe Install", video: "https://youtube.com/shorts/WDQOE7KQHig" },
+    { src: "assets/orbit/strategists-cut.webp", title: "Strategist's Cut", go: "#web" },
+    { src: "assets/orbit/wheel.webp", title: "Wheel of Fortune", video: "https://youtube.com/shorts/R_QNae0tckY" },
+    { src: "assets/orbit/inside.webp", title: "What's Inside", video: "https://youtube.com/shorts/dFczPbpn31Q" },
+    { src: "assets/orbit/clue-board.webp", title: "The Clue Board", video: "https://youtu.be/dF5Vd7o0GN8" },
+    { src: "assets/orbit/aftermovie.webp", title: "Social Summit '26", video: "https://www.instagram.com/reel/DVfeVCWTPyc/" },
+  ],
 
   // CINEMATOGRAPHY 3D stack (Cedar style). Cards use your stills + project thumbnails.
   cinema: {
     title: ["Behind", "the lens"],
     text: "Walkthroughs, events, documentaries and the quiet moments in between, shot, cut and graded in-house.",
-    // frames shown in the 3D stack - each card plays its video
+    // frames shown in the 3D stack - use real 16:9 frames only (vertical clips get ugly blurred sides here)
     frames: [
       { src: "assets/frames/lBs5jUGvbig_1.webp", caption: "Garden Suite Walkthrough", video: "https://youtu.be/lBs5jUGvbig" },
+      { src: "assets/work/w9-P4lBz21o.webp", caption: "Kshatriya Awakening", video: "https://youtu.be/w9-P4lBz21o" },
       { src: "assets/frames/dF5Vd7o0GN8_2.webp", caption: "The Clue Board", video: "https://youtu.be/dF5Vd7o0GN8" },
-      { src: "assets/frames/JFZAYHe2vrM_1.webp", caption: "Karva Chauth", video: "https://youtube.com/shorts/JFZAYHe2vrM" },
-      { src: "assets/frames/scspENbi9-4_1.webp", caption: "Day 1", video: "https://youtube.com/shorts/scspENbi9-4" },
-      { src: "assets/frames/R_QNae0tckY_1.webp", caption: "Wheel of Fortune", video: "https://youtube.com/shorts/R_QNae0tckY" },
-      { src: "assets/frames/AKI0cQyII74_1.webp", caption: "1111 Ritual", video: "https://youtu.be/AKI0cQyII74" },
-      { src: "assets/frames/2iaiRUA-E1E_1.webp", caption: "Animated Teaser", video: "https://youtube.com/shorts/2iaiRUA-E1E" },
-      { src: "assets/frames/Gl_tMVKmdLk_1.webp", caption: "Website Launch", video: "https://youtube.com/shorts/Gl_tMVKmdLk" },
-      { src: "assets/frames/xplnraqJtlU_1.webp", caption: "Amethyst Tree", video: "https://youtube.com/shorts/xplnraqJtlU" },
-      { src: "assets/frames/g3kBBh_pOkQ_2.webp", caption: "Mental Energies", video: "https://youtube.com/shorts/g3kBBh_pOkQ" },
-      { src: "assets/frames/x5uuEx_BTeU_2.webp", caption: "Rooftop Solar, Explained", video: "https://youtube.com/shorts/x5uuEx_BTeU" },
-      { src: "assets/frames/oJFx4XSDmvA_1.webp", caption: "First Review", video: "https://youtube.com/shorts/oJFx4XSDmvA" },
+      { src: "assets/frames/d5zRCz6WAvk_1.webp", caption: "Pratihāra", video: "https://youtu.be/d5zRCz6WAvk" },
+      { src: "assets/work/lBs5jUGvbig.webp", caption: "Garden Suite Walkthrough", video: "https://youtu.be/lBs5jUGvbig" },
+      { src: "assets/work/ulk97e9V-i8.webp", caption: "Decoding a Cancelled History", video: "https://youtu.be/ulk97e9V-i8" },
+      { src: "assets/work/dF5Vd7o0GN8.webp", caption: "The Clue Board", video: "https://youtu.be/dF5Vd7o0GN8" },
+      { src: "assets/frames/w9-P4lBz21o_1.webp", caption: "Kshatriya Awakening", video: "https://youtu.be/w9-P4lBz21o" },
     ],
   },
 
-  // WEB burst (Titarvl style). Cards use the website screenshots below.
   webIntro: "Websites I've built",
 
   socials: [
@@ -126,30 +138,37 @@ window.SITE = {
     { genre: "3D Reels", caption: "Day 1", src: "assets/frames/scspENbi9-4_1-916.webp", video: "https://youtube.com/shorts/scspENbi9-4" },
   ],
 
-  /* ---- 04 · WEBSITES ---------------------------------------------------- */
-  // thumb = main card image (a tall full-page screenshot scrolls on hover)
-  // shots = extra screenshots used in the 3D "Latest work" fan
+  /* ---- WEBSITES ---------------------------------------------------------
+     Each site takes over the whole screen in its own colours.
+     video / phone : short silent screen recordings (mp4), posters are the still shown before they load
+     window        : optional photo seen through the arch as the first site opens
+     theme         : bg / ink / accent colours and title font of that site
+     Newest first. ------------------------------------------------------------ */
   websites: [
     {
+      title: "Bare Essence",
+      type: "Online store · Design & development",
+      year: "2026",
+      url: "https://bareessence.co.in/",
+      about: "A perfume store that opens like a film. A bottle drawn in particles, an arch that widens into the range, and every scent told in three acts.",
+      video: "assets/web/bareessence-desktop.mp4",
+      poster: "assets/web/bareessence-desktop.webp",
+      phone: "assets/web/bareessence-phone.mp4",
+      phonePoster: "assets/web/bareessence-phone.webp",
+      window: "assets/web/bareessence-window.webp",
+      theme: { bg: "#1e0a0c", ink: "#ebe7d4", accent: "#ebe7d4", accentInk: "#1e0a0c", font: "'Cormorant Garamond', Georgia, serif" },
+    },
+    {
       title: "Strategist's Cut",
-      type: "Editorial publication · Design & Development",
-      stack: "",
+      type: "Editorial publication · Design & development",
       year: "2026",
       url: "https://strategistscut.com/",
-      thumb: "assets/web/strategistscut-desktop.webp",
-      // order matters: alternate dark / colour / light so neighbouring cards contrast
-      shots: [
-        "assets/web/strategistscut-painting.webp",
-        "assets/web/strategistscut-waxseal.webp",
-        "assets/web/strategistscut-mobile.webp",
-        "assets/web/strategistscut-vase.webp",
-        "assets/web/strategistscut-headline.webp",
-        "assets/web/strategistscut-portrait.webp",
-        "assets/web/strategistscut-seal.webp",
-        "assets/web/strategistscut-column.webp",
-        "assets/web/strategistscut-feature.webp",
-        "assets/web/strategistscut-hero.webp",
-      ],
+      about: "An independent editorial on fashion, technology, culture and law, laid out like a printed paper and sealed in red wax.",
+      video: "assets/web/strategistscut-desktop.mp4",
+      poster: "assets/web/strategistscut-poster.webp",
+      phone: "assets/web/strategistscut-phone.mp4",
+      phonePoster: "assets/web/strategistscut-phone.webp",
+      theme: { bg: "#fdfbf6", ink: "#1a1714", accent: "#8f0f14", accentInk: "#fdfbf6", font: "'Playfair Display', Georgia, serif" },
     },
     // add more sites here in the same format
   ],
@@ -166,6 +185,7 @@ window.SITE = {
   /* ---- BRANDS ----------------------------------------------------------- */
   // logo: path to a white/transparent PNG or SVG. Empty = show name as wordmark.
   brands: [
+    { name: "Bare Essence", kind: "Perfume house", logo: "assets/brands/bareessence.webp", url: "https://bareessence.co.in/" },
     { name: "Novva Productions", kind: "Production house", logo: "assets/brands/novva.webp", url: "https://www.instagram.com/productions.novva/" },
     { name: "Navora", kind: "Media", logo: "assets/brands/navora.webp", url: "https://www.instagram.com/navora._.media/" },
     { name: "The Kshatriya Voice", kind: "YouTube channel", logo: "assets/brands/kshatriya-voice.webp", url: "https://www.youtube.com/@KshatriyaVoice" },
@@ -195,11 +215,17 @@ window.SITE = {
     ],
   },
 
+  /* ---- CONTACT: options in the quick brief (sent on WhatsApp or email) ---- */
+  brief: {
+    need: ["Edit", "Shoot", "Colour grade", "Motion or 3D", "Website"],
+    when: ["This week", "This month", "Flexible"],
+  },
+
   /* ---- FAQ -------------------------------------------------------------- */
   faq: [
     { tag: "Services", q: "What do you actually do?", a: "Three things under one roof: I shoot, I edit (including colour, motion and VFX), and I design & build websites. You can hire me for one or all of them." },
     { tag: "Timeline", q: "How long does a project take?", a: "A reel or short edit usually takes 3–5 days. Brand films and shoots take 1–3 weeks. A website typically takes 2–4 weeks depending on pages and features." },
-    { tag: "Tools", q: "What tools do you use?", a: "Premiere Pro, After Effects, DaVinci Resolve, Blender for 3D, and Figma / code / Framer for websites." },
+    { tag: "Tools", q: "What tools do you use?", a: "Premiere Pro, After Effects and DaVinci Resolve for films, Blender for 3D, and Figma, Framer or code for websites." },
     { tag: "Process", q: "How do we start?", a: "Send a short brief: what it is, where it'll live, deadline and budget range. I'll reply within 24 hours with ideas and a quote." },
     { tag: "Remote", q: "Do you work remotely?", a: "Yes. Editing and web projects are fully remote. Shoots are on location, and travel can be arranged." },
   ],
