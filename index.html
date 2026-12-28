@@ -26,10 +26,35 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" media="print" onload="this.media='all'" />
-  <!-- only the letters used in the two website titles -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Playfair+Display:wght@400;500&display=swap&text=BareEssenceStrategist%27sCut%E2%80%99" media="print" onload="this.media='all'" />
+  <!-- only the letters used in the two website titles, and on their 3D sets -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Playfair+Display:wght@400;500&display=swap&text=BareEssenceStrategist%27sCut%E2%80%99NoclhmyOibdAPfSTRGIUWMkpYL%3F.%20" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500&display=swap" /></noscript>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="stage/stage.css" />
+  <!-- where the 3D code finds three.js; has to stay above the script below -->
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js" } }</script>
+  <!-- 3D film set, or the flat page? Flat when WebGL2 is missing, motion is reduced, memory is low, or the visitor picked it in the menu -->
+  <script>
+    (function () {
+      var d = document.documentElement, v = null, off = false;
+      try { v = localStorage.getItem("view"); off = !!sessionStorage.getItem("no3d"); } catch (e) {}
+      off = off || /[?&]flat\b/.test(location.search);
+      var can = window.WebGL2RenderingContext && window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap") && !(navigator.deviceMemory < 3) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // something went wrong with the 3D: show the flat page instead (for this visit)
+      window.FLAT = function (why) {
+        if (!d.classList.contains("is3d")) return;
+        console.warn("3D is off: " + why);
+        try { sessionStorage.setItem("no3d", "1"); location.reload(); } catch (e) { location.replace(location.pathname + "?flat" + location.hash); }
+      };
+      if (can && !off && v !== "2d") {
+        d.classList.add("is3d", "s-load");
+        ["https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js", "stage/main.js", "stage/kit.js", "stage/world.js", "stage/props.js", "stage/shapes.js"].forEach(function (u) { var l = document.createElement("link"); l.rel = "modulepreload"; l.href = u; document.head.appendChild(l); });
+        setTimeout(function () { if (!window.STAGE_ON) window.FLAT("the 3D code did not arrive"); }, 20000);
+        setTimeout(function () { if (d.classList.contains("s-load")) window.FLAT("loading took too long"); }, 45000);
+      }
+      if (!can) d.classList.add("no3d");
+    })();
+  </script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -82,6 +107,56 @@
     <div class="loader__flash"></div>
   </div>
 
+  <!-- 3D version: the picture, and the few words that sit on top of it (stage/) -->
+  <canvas data-canvas3d aria-hidden="true"></canvas>
+  <div class="on3d">
+    <div class="leader" role="status" aria-label="Loading"><i data-leader></i></div>
+    <div class="prompt" aria-hidden="true"><b>Clap to roll</b><small><span class="fine">Click</span><span class="touch">Tap</span> the clapperboard</small></div>
+    <button class="skip3d" type="button" data-skip>Skip intro</button>
+    <h1 class="vh">Devansh Dev Singh, video editor, cinematographer and web designer</h1>
+    <div class="cue cue--hint" data-cue="top 0 0.1"><span class="wide">Poke anything</span><button type="button" data-clap>Clap for a new look</button><span>Scroll to walk the set</span></div>
+    <div class="cue cue--film" data-cue="work 0.27 0.92">
+      <h2 class="cue__title" data-film-title></h2>
+      <p class="cue__meta" data-film-meta></p>
+      <div class="cue__row"><button class="key key--go" type="button" data-film-play>Play film</button><button class="key" type="button" data-film-prev aria-label="Previous film">←</button><button class="key" type="button" data-film-next aria-label="Next film">→</button></div>
+    </div>
+    <div class="cue cue--cats" data-cue="work 0.27 0.92"><div class="cats" data-film-cats role="group" aria-label="Filter films by type"></div></div>
+    <div class="cue cue--lens" data-cue="stills 0.05 0.27"><h2 class="cue__title" data-lens-title></h2><p class="cue__text" data-lens-text></p></div>
+    <div class="cue cue--film" data-cue="stills 0.41 0.93">
+      <h3 class="cue__title" data-shot-title></h3>
+      <p class="cue__meta" data-shot-count></p>
+      <div class="cue__row"><button class="key key--go" type="button" data-shot-play>Play film</button><button class="key" type="button" data-shot-prev aria-label="Previous still">←</button><button class="key" type="button" data-shot-next aria-label="Next still">→</button></div>
+    </div>
+    <div class="cue" data-cue="web 0.03 0.17"><h2 class="cue__title" data-web-title></h2></div>
+    <div class="cue cue--site" data-cue="web 0.25 0.89" data-site="0"></div>
+    <div class="cue cue--site cue--ink" data-cue="web2 0.18 0.93" data-site="1"></div>
+    <div class="cue cue--about" data-cue="about 0.06 0.28">
+      <h2 class="cue__title">The eye behind the frame</h2>
+      <p class="cue__text" data-about-text></p>
+      <p class="cue__small" data-about-brands></p>
+      <div class="cue__row"><button class="key key--go" type="button" data-to="contact">Work with me</button></div>
+    </div>
+    <div class="cue cue--job" data-cue="about 0.33 0.92">
+      <h3 class="cue__title" data-job-title></h3>
+      <p class="cue__text" data-job-text></p>
+      <div class="cue__row"><button class="key" type="button" data-job-prev aria-label="Previous service">←</button><button class="key" type="button" data-job-next aria-label="Next service">→</button></div>
+    </div>
+    <div class="cue" data-cue="instagram 0.08 0.9">
+      <h2 class="cue__title cue__title--low"><a data-reel-home target="_blank" rel="noopener"></a></h2>
+      <p class="cue__text" data-reel-text></p>
+      <div class="cue__row"><a class="key key--go" data-reel-follow target="_blank" rel="noopener">Follow</a></div>
+      <ul class="cue__links" data-reel-links></ul>
+    </div>
+    <div class="cue cue--brief" data-cue="contact 0.24 1.01">
+      <h2 class="vh">Say hello</h2>
+      <div class="tabs"><button type="button" data-tab="brief" aria-pressed="true">Your project</button><button type="button" data-tab="faq" aria-pressed="false">Questions</button></div>
+      <div class="tab" data-slot="brief"></div>
+      <div class="tab" data-slot="faq" hidden></div>
+      <div class="cue__foot" data-slot="foot"><nav aria-label="Social" data-socials></nav><button type="button" data-to="top">Back to the start</button></div>
+    </div>
+    <figure class="pola" data-pola><img alt="Photo taken on the 3D set" /><div><a download="on-set-with-devansh.jpg">Save photo</a><button type="button" data-pola-close>Close</button></div></figure>
+  </div>
+
   <!-- One object at the top: name, status, menu -->
   <header class="topbar">
     <div class="pill" data-pill>
@@ -103,6 +178,7 @@
           <div class="pill__foot">
             <a class="pill__mail" data-email></a>
             <div class="pill__socials" data-socials></div>
+            <div class="pill__switch"><button type="button" data-view></button><button type="button" data-mute aria-pressed="true"><span>Sound on</span></button></div>
             <span class="pill__clock mono"><span data-clock>--:--:--</span> <span data-gmt></span> · <span data-location></span></span>
           </div>
         </div>
@@ -178,6 +254,7 @@
       <div class="web__stage" data-web-stage>
         <h2 class="h2 web__title" data-web-intro></h2>
       </div>
+      <div class="mark3d" id="web2" aria-hidden="true"></div>
     </section>
 
     <!-- ABOUT -->
@@ -287,5 +364,12 @@
   <script src="hero.js"></script>
   <script src="motion.js"></script>
   <script src="timeline.js"></script>
+  <script>
+    // the 3D code is only fetched when it is going to be used
+    if (document.documentElement.classList.contains("is3d")) {
+      var s = document.createElement("script"); s.type = "module"; s.src = "stage/main.js"; s.onerror = function () { FLAT("the 3D library did not load"); };
+      document.body.appendChild(s);
+    }
+  </script>
 </body>
 </html>

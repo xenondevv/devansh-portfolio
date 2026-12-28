@@ -211,6 +211,17 @@
   }
   window.SITE_UI = { playItem, cursor, isTall };
 
+  // switch between the 3D set and the flat page (menu)
+  const viewBtn = $("[data-view]"), is3d = document.documentElement.classList.contains("is3d");
+  if (viewBtn) {
+    if (document.documentElement.classList.contains("no3d")) viewBtn.remove();
+    viewBtn.textContent = is3d ? "Switch to the simple version" : "Switch to the 3D version";
+    viewBtn.addEventListener("click", () => {
+      try { localStorage.setItem("view", is3d ? "2d" : "3d"); sessionStorage.removeItem("no3d"); } catch (_) {}
+      scrollTo(0, 0); location.href = location.pathname;
+    });
+  }
+
   $$("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
   $$("[data-name]").forEach((el) => (el.innerHTML = `${esc(S.name)}<sup>®</sup>`));
   $$("[data-name-plain]").forEach((el) => (el.textContent = S.fullName || S.name));
@@ -338,7 +349,7 @@
   const cue = () => pv.loadVideoById({ videoId: want, startSeconds: 2 });
   const stopPreview = () => {
     clearTimeout(pvTimer); clearTimeout(dotTimer);
-    want = ""; live.className = "live";
+    want = ""; live.classList.remove("near", "on", "clear");
     if (pvReady) pv.pauseVideo();
   };
   const pvState = ({ data }) => {
@@ -368,17 +379,22 @@
       });
     });
   };
-  const startPreview = (btn) => {
-    stopPreview();
-    const p = wall[btn.dataset.i], insta = /instagram/.test(p.video || ""), id = !insta && ytId(p.video);
-    const a = btn.getBoundingClientRect(), b = live.parentElement.getBoundingClientRect();
-    Object.assign(live.style, { left: a.left - b.left + "px", top: a.top - b.top + "px", width: a.width + "px", height: a.height + "px" });
+  // plays film p inside .live, wherever .live happens to be (the wall here, or a frame in the 3D version)
+  const previewFilm = (p) => {
+    const insta = /instagram/.test(p.video || ""), id = !insta && ytId(p.video);
     $(".live__dot b", live).textContent = insta ? "Open" : "Play";
-    $(".shot__cap", live).innerHTML = $(".shot__cap", btn).innerHTML;
     void live.offsetWidth;                                             // so the dot pops in on every frame
     live.classList.add("near");
     if (id && canPreview) pvTimer = setTimeout(() => { want = id; pvReady ? cue() : pv || bootPreview(); }, 260);
   };
+  const startPreview = (btn) => {
+    stopPreview();
+    const a = btn.getBoundingClientRect(), b = live.parentElement.getBoundingClientRect();
+    Object.assign(live.style, { left: a.left - b.left + "px", top: a.top - b.top + "px", width: a.width + "px", height: a.height + "px" });
+    $(".shot__cap", live).innerHTML = $(".shot__cap", btn).innerHTML;
+    previewFilm(wall[btn.dataset.i]);
+  };
+  window.SITE_UI.live = { el: live, play: (p) => { stopPreview(); previewFilm(p); }, stop: stopPreview };
   if (finePointer) {
     index.addEventListener("pointerover", (e) => {
       const b = e.target.closest(".shot__btn");
@@ -766,8 +782,11 @@
   if (scene) scene.style.backgroundImage = `url("${portraitSrc}")`;
   // the camera intro plays once per visit, and never when a link points at a section
   let seen = false;
-  try { seen = !!sessionStorage.getItem("intro"); sessionStorage.setItem("intro", "1"); } catch (_) {}
-  if (!loader || reduce || seen || location.hash.length > 1) {
+  try { seen = !!sessionStorage.getItem("intro"); document.documentElement.classList.contains("is3d") || sessionStorage.setItem("intro", "1"); } catch (_) {}
+  if (document.documentElement.classList.contains("is3d")) {   // the 3D version has its own opening (stage/main.js) and calls finish itself
+    loader && loader.remove();
+    window.SITE_UI.finish = finish;
+  } else if (!loader || reduce || seen || location.hash.length > 1) {
     loader && loader.remove();
     finish();
   } else {

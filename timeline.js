@@ -10,17 +10,18 @@
   const tc = $("[data-tl-tc]"), nowEl = $("[data-tl-now]"), play = $("[data-tl-play]"), wave = $("[data-tl-wave]");
   const FPS = 24, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const speed = () => innerHeight * 0.36;                       // pixels per second while playing
-  const maxY = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  let bottom = 1; const maxY = () => bottom;                    // kept, because asking the page for its height on every frame is slow
   const lenis = () => window.LENIS;
   const setY = (y) => (lenis() ? lenis().scrollTo(y, { immediate: true, force: true }) : scrollTo(0, y));
   const goTo = (y) => (lenis() ? lenis().scrollTo(y, { duration: 1.4 }) : scrollTo({ top: y, behavior: "smooth" }));
 
-  const secs = [...document.querySelectorAll("[data-clip]")].filter((s) => !s.hidden);
+  const secs = [...document.querySelectorAll("[data-clip]")].filter((s) => !s.hidden && getComputedStyle(s).display !== "none");
   clipsEl.innerHTML = secs.map((s) => `<a class="tl__clip" href="#${s.id}"><span>${s.dataset.clip}</span></a>`).join("");
   const links = [...clipsEl.children];
   let clips = [], TW = 0;
 
   const measure = () => {
+    bottom = Math.max(1, document.documentElement.scrollHeight - innerHeight);
     const M = maxY(), tops = secs.map((s, i) => (i ? clamp(s.getBoundingClientRect().top + scrollY, 0, M) : 0));
     // clip widths follow scroll length, softened so short sections stay clickable
     const len = tops.map((y, i) => Math.max(1, (i + 1 < tops.length ? tops[i + 1] : M) - y));
@@ -70,8 +71,9 @@
     if (k === "j" || k === "l") {
       pause();
       const i = clips.findIndex((c) => scrollY < c.y1 - 2), at = i < 0 ? clips.length - 1 : i;
-      const to = k === "l" ? at + 1 : scrollY > clips[at].y0 + 40 ? at : at - 1;
-      return goTo(clips[clamp(to, 0, clips.length - 1)].y0);
+      const to = k === "l" ? at + 1 : scrollY > clips[at].y0 + (document.documentElement.classList.contains("is3d") ? (clips[at].y1 - clips[at].y0) * 0.5 : 40) ? at : at - 1;
+      const n = clamp(to, 0, clips.length - 1);
+      return (window.SITE_UI.go && window.SITE_UI.go(secs[n].id)) || goTo(clips[n].y0);
     }
     if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(e.key) && e.target !== play) pause();
   });

@@ -26,12 +26,15 @@
       const target = id === "#" || id === "#top" ? 0 : $(id);
       if (target === null) return;
       e.preventDefault();
+      if (window.SITE_UI && SITE_UI.go && SITE_UI.go(id === "#" ? "top" : id.slice(1))) return;      // 3D: the camera goes there
       lenis.scrollTo(target, { duration: 1.6 });
     });
     new MutationObserver(() => (document.body.style.overflow === "hidden" ? lenis.stop() : lenis.start()))
       .observe(document.body, { attributes: true, attributeFilter: ["style"] });
     if (document.body.style.overflow === "hidden") lenis.stop();
   }
+
+  if (document.documentElement.classList.contains("is3d")) return;     // in 3D the scroll moves a camera instead (stage/main.js)
 
   const tl = $("[data-tl]");
   let H = innerHeight, V = H - tl.offsetHeight, W = innerWidth, phone = W <= 700;     // V = visible height above the timeline

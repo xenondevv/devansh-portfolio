@@ -7,6 +7,7 @@
    If WebGL2 is missing the plain photo stays, nothing breaks.
    ========================================================================== */
 (() => {
+  if (document.documentElement.classList.contains("is3d")) return;      // the 3D version draws its own opening
   const S = window.SITE, UI = window.SITE_UI;
   const hero = document.querySelector(".hero");
   const cv = document.querySelector("[data-hero-gl]");
