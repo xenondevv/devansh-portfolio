@@ -10,7 +10,7 @@ const frag = `
   void main(){
     float dist = length( cameraPosition - vW ), dith = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) );
     if ( dith > smoothstep( .5, 1.8, dist ) || rr( vQ, uS * .5, uR ) > 0. ) discard;
-    vec2 u = vQ / uS + .5; vec3 c = texture2D( tA, u, - .4 ).rgb; if ( uMix > .001 ) c = mix( c, pow( texture2D( tB, u ).rgb, vec3( 2.2 ) ), uMix );
+    vec2 u = vQ / uS + .5; vec3 c = texture2D( tA, u, - .9 ).rgb; if ( uMix > .001 ) c = mix( c, pow( texture2D( tB, u ).rgb, vec3( 2.2 ) ), uMix );
     vec3 v = normalize( cameraPosition - vW ), r = reflect( - v, vN ); float s = r.x * 1.5 + r.y * .9, g = smoothstep( .1, .16, s ) * ( 1. - smoothstep( .42, .5, s ) ) + .6 * smoothstep( .56, .6, s ) * ( 1. - smoothstep( .64, .69, s ) );
     gl_FragColor = vec4( ( c * uK + g * uGlass ) * uL, 1. );
   }`;

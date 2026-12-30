@@ -245,7 +245,7 @@ const boot = async () => {
     const wide = tall ? 0.5 : 1.62, k = Math.max(1, wide / world.size.aspect), e = fit.t < 1.2 ? 1 - smooth(clamp((fit.t += dt) / 1.2)) : 0; camera.fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(k, 2.1) * lerp(1, 1 / fit.from, e)) * 180) / Math.PI; camera.updateProjectionMatrix();
     if (e) { camera.projectionMatrix.elements[9] += e * (fit.from - 1); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); } camera.updateMatrixWorld();
     const at_ = sets[clamp(Math.floor(u), 0, sets.length - 1)], aim = st.phase === "on" && at_.focusAt && at_.focusAt(u - at_.i);
-    look.focus = damp(look.focus, aim ? camP.distanceTo(aim.getWorldPosition(tmp)) : c[8] * (r ? camP.distanceTo(camQ) / r : 1), aim ? 4.2 : 6, dt); look.aperture = c[7];
+    look.focus = damp(look.focus, aim ? camP.distanceTo(aim.getWorldPosition(tmp)) : c[8] * (r ? camP.distanceTo(camQ) / r : 1), aim ? 4.2 : 6, dt); look.aperture = c[7] * 0.62;
     const H = (world.size.h * world.size.dpr) / (2 * Math.tan((camera.fov * Math.PI) / 360));
 
     /* sets and light */

@@ -39,7 +39,7 @@ const frag = `
     vec2 u = vec2( face < 0. ? - vQ.x : vQ.x, vQ.y ) / ( half_ * 2. ) + .5; vec3 c = vec3( 0. );      // readable from both sides
     if ( uFlip > .5 ) c = pic( u, 3.5 );
     else if ( uSmear > .01 ) { for ( int i = 0; i < 7; i ++ ) c += pic( u + vec2( ( float( i ) / 6. - .5 + ( dith - .5 ) * .16 ) * uSmear / vW, 0. ), 0. ) / 7.; }
-    else c = pic( u, -.6 );
+    else c = pic( u, -1.1 );
     float back = face < 0. ? .62 : 1., lamp = 1. - .28 * dot( u - .5, u - .5 ) * 2.;
     vec3 col = mix( c * lamp * back * vM.z * ( 1.3 + .16 * vM.y ), base, smoothstep( - px, px, d ) );
     // title on the edge, burned into the film like a stock number

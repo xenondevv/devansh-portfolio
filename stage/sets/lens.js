@@ -63,7 +63,7 @@ const frameFrag = `
     vec2 h = uS * .5; float px = dist * .0016 + .001, d = rr( vQ, h, .03 ), card = rr( vQ, h + .055, .05 ); vec3 c = vec3( 0. );
     if ( card < 0. ) {
       vec2 u = vQ / uS + .5; float a = dith * 6.2831853;
-      if ( uBlur > .02 ) { for ( int i = 0; i < 9; i ++ ) { float t = float( i ) * 2.39996 + a, r = sqrt( ( float( i ) + .5 ) / 9. ) * uBlur * .055; c += texture2D( map, clamp( u + vec2( cos( t ), sin( t ) * uS.x / uS.y ) * r, .002, .998 ), uBlur * 4.5 ).rgb / 9.; } } else c = texture2D( map, clamp( u, .002, .998 ), - .6 ).rgb;
+      if ( uBlur > .02 ) { for ( int i = 0; i < 9; i ++ ) { float t = float( i ) * 2.39996 + a, r = sqrt( ( float( i ) + .5 ) / 9. ) * uBlur * .055; c += texture2D( map, clamp( u + vec2( cos( t ), sin( t ) * uS.x / uS.y ) * r, .002, .998 ), uBlur * 4.5 ).rgb / 9.; } } else c = texture2D( map, clamp( u, .002, .998 ), - 1.1 ).rgb;
       c = mix( c * uK * ( 1. - .5 * dot( u - .5, u - .5 ) ), vec3( .82, .8, .76 ) * ( .1 + uK * .55 ), smoothstep( - px, px, d ) );
     } else {
       vec2 g = h + mix( .62, .17, uAF ), q = abs( vQ ) - g; float len = .34, w = .022;

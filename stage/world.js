@@ -1,14 +1,17 @@
 /* ==========================================================================
    The camera side of the 3D set: renderer, soft shadows, lights, and a small
    "film" pipeline (focus blur, glow, colour grade, lens effects, grain).
-   It also watches the frame rate and lowers the quality on slower machines.
+   The 3D is drawn a little smaller than the screen, each frame shifted by a
+   fraction of a pixel, and the last frames together build the picture in the
+   screen's full resolution. A slower machine gets fewer pixels per frame, not
+   a blurry picture.
    ========================================================================== */
 import { THREE, clamp, lerp, damp, box, plane } from "./kit.js";
 
 /* ---------- soft shadows: blurrier the further a thing is from its shadow ---------- */
 const HARD = "shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );";
 const SOFT = `
-  float sA = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) * 6.2831853;
+  float sA = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) + floor( fract( shadowRadius ) * 100. + .5 ) * .61803399 ) * 6.2831853;      // other samples each frame: the hundredths of the radius count the frames
   vec2 sPx = shadowRadius / shadowMapSize;
   float sZ = 45. / ( 46. - shadowCoord.z * 45. ), sB = 0., sN = 0.;
   for ( int i = 0; i < 6; i ++ ) {
@@ -32,6 +35,7 @@ if (THREE.ShaderChunk.shadowmap_pars_fragment.includes(HARD)) THREE.ShaderChunk.
     .replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? (getShadow\( spotShadowMap[^;]*?\)) : 1\.0;/, "directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.;\nif ( directLight.visible && receiveShadow ) directLight.color *= $1;")
     .replace("RE_Direct( directLight,", "if ( directLight.visible ) RE_Direct( directLight,");
 }
+{ const C = THREE.ShaderChunk; C.map_fragment = C.map_fragment.replace("texture2D( map, vMapUv )", "texture2D( map, vMapUv, - .7 )"); }
 export const SHADOW_NEAR = 1, SHADOW_FAR = 46;
 
 /* ---------- full-screen passes ---------- */
@@ -69,8 +73,13 @@ const BLUR = `uniform sampler2D tMap; uniform vec2 uDir;
     c += ( texture2D( tMap, vUv + uDir * 1.41 ).rgb + texture2D( tMap, vUv - uDir * 1.41 ).rgb ) * .2969;
     c += ( texture2D( tMap, vUv + uDir * 3.29 ).rgb + texture2D( tMap, vUv - uDir * 3.29 ).rgb ) * .0945;
     c += ( texture2D( tMap, vUv + uDir * 5.18 ).rgb + texture2D( tMap, vUv - uDir * 5.18 ).rgb ) * .0104; gl_FragColor = vec4( c, 1. ); }`;
-const FILM = `
-  uniform sampler2D tScene, tBokeh, tB1, tB2, tB3; uniform vec2 uRes; uniform float uTime, uExposure, uDof, uBloom, uWarp, uSplit, uVig, uGrain, uSat, uContrast, uFlash, uFade, uAspect;
+// the full-size picture keeps its colours squashed ( c / ( 1 + brightest ) ), so a bright lamp cannot sparkle
+const SQUASH = `
+  vec3 squash( vec3 c ) { return c / ( 1. + max( c.r, max( c.g, c.b ) ) ); }
+  vec3 unsquash( vec3 c ) { return c / max( 1. - max( c.r, max( c.g, c.b ) ), .004 ); }`;
+const FILM = SQUASH + `
+  uniform sampler2D tScene, tBokeh, tB1, tB2, tB3; uniform vec2 uRes; uniform float uTime, uExposure, uDof, uBloom, uWarp, uSplit, uVig, uGrain, uSat, uContrast, uFlash, uFade, uAspect, uSharp;
+  uniform vec2 uOff;
   uniform vec3 uLift, uGain;
   vec3 tone( vec3 c ) {                                     // keeps the yellow yellow in bright light
     float x = min( c.r, min( c.g, c.b ) ), o = x < .08 ? x - 6.25 * x * x : .04; c -= o;
@@ -79,12 +88,19 @@ const FILM = `
     return mix( c, vec3( n ), 1. - 1. / ( .15 * ( p - n ) + 1. ) );
   }
   float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-  vec3 look( vec2 uv ) { vec3 c = texture2D( tScene, uv ).rgb; if ( uDof > 0. ) { vec4 b = texture2D( tBokeh, uv ); c = mix( c, b.rgb, b.a * uDof ); } return c; }
+  vec3 look( vec2 uv ) { return unsquash( texture2D( tScene, uv ).rgb ); }
   void main(){
     vec2 c = vUv - .5; float r2 = dot( c * vec2( uAspect, 1. ), c * vec2( uAspect, 1. ) );
     vec2 uv = .5 + c * ( 1. - uWarp * ( .55 - r2 ) );
-    vec2 s = c * ( r2 * .5 + .15 ) * uSplit;
+    vec2 s = c * r2 * uSplit * .6;                           // coloured fringes only towards the corners
     vec3 col = uSplit > .0004 ? vec3( look( uv + s ).r, look( uv ).g, look( uv - s ).b ) : look( uv );
+    vec2 e = 1. / uRes; vec3 m = texture2D( tScene, uv ).rgb, n = texture2D( tScene, uv + vec2( 0., e.y ) ).rgb, t = texture2D( tScene, uv - vec2( 0., e.y ) ).rgb, l4 = texture2D( tScene, uv - vec2( e.x, 0. ) ).rgb, r4 = texture2D( tScene, uv + vec2( e.x, 0. ) ).rgb;
+    vec3 d = clamp( m + ( m - ( n + t + l4 + r4 ) * .25 ) * uSharp, min( m, min( min( n, t ), min( l4, r4 ) ) ), max( m, max( max( n, t ), max( l4, r4 ) ) ) );      // crisper detail, never brighter or darker than the pixels around it, so no halos
+    col += unsquash( d ) - unsquash( m );
+    if ( uDof > 0. ) {                                      // four reads side by side melt the grain of the focus blur
+      vec2 h = 1. / vec2( textureSize( tBokeh, 0 ) ), o = uv + uOff; vec4 b = .25 * ( texture2D( tBokeh, o + h * vec2( .9, .4 ) ) + texture2D( tBokeh, o + h * vec2( - .4, .9 ) ) + texture2D( tBokeh, o + h * vec2( - .9, - .4 ) ) + texture2D( tBokeh, o + h * vec2( .4, - .9 ) ) );
+      col = mix( col, b.rgb, b.a * uDof );
+    }
     col += ( texture2D( tB1, uv ).rgb * .5 + texture2D( tB2, uv ).rgb * .6 + texture2D( tB3, uv ).rgb * .7 ) * uBloom;
     col *= uExposure * uGain; col += uLift * ( 1. - smoothstep( 0., .6, max( col.r, max( col.g, col.b ) ) ) );
     col = tone( max( col, 0. ) );
@@ -93,28 +109,43 @@ const FILM = `
     col *= 1. - uVig * smoothstep( .16, .95, r2 );
     col = mix( col, vec3( 1. ), uFlash ); col *= uFade;
     col = mix( col * 12.92, 1.055 * pow( col, vec3( 1. / 2.4 ) ) - .055, step( .0031308, col ) );
-    #ifndef LATE
-      col += ( hash( gl_FragCoord.xy + fract( uTime ) * 917. ) - .5 ) * uGrain * ( 1. - .55 * l );
-    #endif
+    col += ( hash( gl_FragCoord.xy + fract( uTime ) * 917. ) - .5 ) * uGrain * ( 1. - .55 * l );
     gl_FragColor = vec4( col, 1. );
   }`;
-// smooths jagged edges on the finished picture (much cheaper than smoothing every 3D sample), then adds the grain
-const EDGE = `
-  uniform sampler2D tMap; uniform vec2 uPx; uniform float uTime, uGrain;
-  float hash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
-  float lum( vec3 c ) { return dot( c, vec3( .299, .587, .114 ) ); }
+// builds the full-size picture: this frame's samples go where they belong, the rest comes from the frames before,
+// moved along with the camera. A colour that no longer fits what is there now is pulled back, so nothing drags behind.
+// Alpha counts the samples so far.
+const RESOLVE = SQUASH + `
+  uniform sampler2D tScene, tDepth, tPast; uniform mat4 uBack; uniform vec2 uIn, uOut, uJit; uniform float uFresh;
+  vec3 ycc( vec3 c ) { return vec3( dot( c, vec3( .25, .5, .25 ) ), .5 * ( c.r - c.b ), dot( c, vec3( - .25, .5, - .25 ) ) ); }
+  vec3 rgb( vec3 c ) { float t = c.x - c.z; return vec3( t + c.y, c.x + c.z, t - c.y ); }
+  vec4 past( vec2 uv ) {                                    // sharper than plain blending, or a moving picture would get softer with every frame
+    vec2 p = uv * uOut, b = floor( p - .5 ) + .5, f = p - b, w0 = f * ( - .5 + f * ( 1. - .5 * f ) ), w1 = 1. + f * f * ( - 2.5 + 1.5 * f ), w2 = f * ( .5 + f * ( 2. - 1.5 * f ) ), w3 = f * f * ( - .5 + .5 * f ), w = w1 + w2;
+    vec2 m = ( b + w2 / w ) / uOut, l = ( b - 1. ) / uOut, r = ( b + 2. ) / uOut; vec4 c = texture2D( tPast, m );
+    float k0 = w.x * w.y, k1 = w.x * w0.y, k2 = w0.x * w.y, k3 = w3.x * w.y, k4 = w.x * w3.y;
+    vec3 s = c.rgb * k0 + texture2D( tPast, vec2( m.x, l.y ) ).rgb * k1 + texture2D( tPast, vec2( l.x, m.y ) ).rgb * k2 + texture2D( tPast, vec2( r.x, m.y ) ).rgb * k3 + texture2D( tPast, vec2( m.x, r.y ) ).rgb * k4;
+    return vec4( clamp( s / ( k0 + k1 + k2 + k3 + k4 ), 0., .996 ), c.a );
+  }
   void main(){
-    vec3 m = texture2D( tMap, vUv ).rgb; float M = lum( m );
-    float a = lum( texture2D( tMap, vUv + vec2( -1., 1. ) * uPx ).rgb ), b = lum( texture2D( tMap, vUv + vec2( 1., 1. ) * uPx ).rgb ), c = lum( texture2D( tMap, vUv + vec2( -1., -1. ) * uPx ).rgb ), d = lum( texture2D( tMap, vUv + vec2( 1., -1. ) * uPx ).rgb );
-    float lo = min( M, min( min( a, b ), min( c, d ) ) ), hi = max( M, max( max( a, b ), max( c, d ) ) ); vec3 col = m;
-    if ( hi - lo > max( .035, hi * .09 ) ) {
-      vec2 g = vec2( ( a + b ) - ( c + d ), ( a + c ) - ( b + d ) );                 // runs along the edge
-      float k = 1. / ( min( abs( g.x ), abs( g.y ) ) + max( ( a + b + c + d ) * .03125, .0078125 ) ); g = clamp( g * k, -8., 8. ) * uPx;
-      vec3 A = .5 * ( texture2D( tMap, vUv - g * .16667 ).rgb + texture2D( tMap, vUv + g * .16667 ).rgb ), B = A * .5 + .25 * ( texture2D( tMap, vUv - g * .5 ).rgb + texture2D( tMap, vUv + g * .5 ).rgb );
-      float l = lum( B ); col = l < lo || l > hi ? A : B;
+    vec2 pos = vUv * uIn + uJit, up = uOut / uIn, base = floor( pos ); ivec2 top = ivec2( uIn ) - 1;
+    vec3 sum = vec3( 0. ), soft = vec3( 0. ), lo = vec3( 9. ), hi = vec3( - 9. ), m1 = vec3( 0. ), m2 = vec3( 0. ); float w = 0., ws = 0., near = 1.;
+    for ( int i = 0; i < 9; i ++ ) {
+      vec2 o = vec2( float( i % 3 ), float( i / 3 ) ) - 1., d = base + o + .5 - pos; ivec2 q = clamp( ivec2( base + o ), ivec2( 0 ), top );
+      vec3 c = ycc( squash( max( texelFetch( tScene, q, 0 ).rgb, 0. ) ) ); near = min( near, texelFetch( tDepth, q, 0 ).r );
+      float k = exp( - 2.3 * dot( d * up, d * up ) ) + 1e-6, ks = exp( - 1.6 * dot( d, d ) ); sum += c * k; w += k; soft += c * ks; ws += ks;
+      lo = min( lo, c ); hi = max( hi, c ); m1 += c; m2 += c * c;
     }
-    col += ( hash( gl_FragCoord.xy + fract( uTime ) * 917. ) - .5 ) * uGrain * ( 1. - .55 * lum( col ) );
-    gl_FragColor = vec4( col, 1. );
+    vec3 now = sum / w; soft /= ws; w = clamp( w, .015, 1. );
+    vec4 p = uBack * vec4( vUv * 2. - 1., near * 2. - 1., 1. ); vec2 was = p.xy / p.w * .5 + .5; float moved = length( ( was - vUv ) * uOut );
+    if ( uFresh > .5 || p.w <= 0. || was.x < 0. || was.y < 0. || was.x > 1. || was.y > 1. ) { gl_FragColor = vec4( rgb( soft ), .25 / 64. ); return; }
+    vec4 h = past( was ); vec3 old = ycc( h.rgb ), mid = m1 / 9., dev = sqrt( max( m2 / 9. - mid * mid, 0. ) ) * 1.3; float run = smoothstep( .3, 3., moved );
+    lo = mix( lo, max( lo, mid - dev ), run ); hi = mix( hi, min( hi, mid + dev ), run ); vec3 fit = clamp( old, lo, hi );
+    // things that move on their own (a film strip, a video, Rec): the soft picture then differs from the soft picture before, by more than fine detail can explain
+    vec2 e = 1. / uIn; vec3 ago = h.rgb * .5 + .125 * ( texture2D( tPast, was + vec2( e.x, 0. ) ).rgb + texture2D( tPast, was - vec2( e.x, 0. ) ).rgb + texture2D( tPast, was + vec2( 0., e.y ) ).rgb + texture2D( tPast, was - vec2( 0., e.y ) ).rgb );
+    vec3 gap = abs( ycc( ago ) - soft ), fine = sqrt( max( m2 / 9. - mid * mid, 0. ) ); float own = smoothstep( .42, .95, ( gap.x + gap.y + gap.z ) / ( fine.x + fine.y + fine.z + .012 ) );
+    float off = max( clamp( length( fit - old ) * 6. - .25, 0., 1. ) * .8, own * .93 ), n = min( h.a * 64., mix( 14., 6., run ) ) * ( 1. - off );
+    if ( n < 1. ) now = mix( soft, now, max( w, n ) );      // hardly anything known here yet: rather soft than blocky
+    n += w; gl_FragColor = vec4( clamp( rgb( mix( fit, now, w / n ) ), 0., .996 ), n / 64. );
   }`;
 
 /* ---------- world ---------- */
@@ -155,9 +186,10 @@ export const createWorld = (canvas, { phone = false } = {}) => {
   /* render targets */
   const HF = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
   const rt = {
-    scene: new THREE.WebGLRenderTarget(4, 4, { ...HF, depthBuffer: true, samples: phone ? 2 : 4, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }),
+    scene: new THREE.WebGLRenderTarget(4, 4, { ...HF, depthBuffer: true, depthTexture: new THREE.DepthTexture(4, 4, THREE.UnsignedIntType) }),
     half: new THREE.WebGLRenderTarget(4, 4, HF), bokeh: new THREE.WebGLRenderTarget(4, 4, HF),
     b: [0, 1, 2].map(() => [new THREE.WebGLRenderTarget(4, 4, HF), new THREE.WebGLRenderTarget(4, 4, HF)]),
+    full: [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, HF)),                            // the full-size picture: this one and the one before
   };
   // lighter colour format (32 instead of 64 bits per sample): the picture has no transparency, and it halves the memory traffic
   const slim = (t) => { t.format = THREE.RGBFormat; t.type = THREE.HalfFloatType; t.internalFormat = "R11F_G11F_B10F"; };
@@ -172,40 +204,42 @@ export const createWorld = (canvas, { phone = false } = {}) => {
     bokeh: pass({ tHalf: U(rt.half.texture), uR: U(bokehR) }, BOKEH, { TAPS: 26 }),
     bright: pass({ tHalf: U(rt.half.texture), uPx: U(qpx) }, BRIGHT),
     blur: pass({ tMap: U(null), uDir: U(new THREE.Vector2()) }, BLUR),
+    resolve: pass({ tScene: U(rt.scene.texture), tDepth: U(rt.scene.depthTexture), tPast: U(null), uBack: U(new THREE.Matrix4()), uIn: U(new THREE.Vector2()), uOut: U(res), uJit: U(new THREE.Vector2()), uFresh: U(1) }, RESOLVE),
     film: pass({
-      tScene: U(rt.scene.texture), tBokeh: U(rt.bokeh.texture), tB1: U(rt.b[0][0].texture), tB2: U(rt.b[1][0].texture), tB3: U(rt.b[2][0].texture), uRes: U(res), uTime: U(0), uAspect: U(1),
-      uExposure: U(1), uDof: U(1), uBloom: U(0.5), uWarp: U(0), uSplit: U(0.0022), uVig: U(0.55), uGrain: U(0.045), uSat: U(1), uContrast: U(1.06), uFlash: U(0), uFade: U(1),
+      tScene: U(rt.full[0].texture), tBokeh: U(rt.bokeh.texture), tB1: U(rt.b[0][0].texture), tB2: U(rt.b[1][0].texture), tB3: U(rt.b[2][0].texture), uRes: U(res), uTime: U(0), uAspect: U(1),
+      uExposure: U(1), uDof: U(1), uBloom: U(0.5), uWarp: U(0), uSplit: U(0.0022), uVig: U(0.55), uGrain: U(0.034), uSharp: U(0.7), uOff: U(new THREE.Vector2()), uSat: U(1), uContrast: U(1.06), uFlash: U(0), uFade: U(1),
       uLift: U(new THREE.Color(0, 0, 0)), uGain: U(new THREE.Color(1, 1, 1)),
     }, FILM),
   };
   const film = P.film.uniforms;
-  P.late = new THREE.ShaderMaterial({ uniforms: film, vertexShader: VERT, fragmentShader: "varying vec2 vUv;\n" + FILM, defines: { LATE: 1 }, depthTest: false, depthWrite: false, toneMapped: false });
-  rt.done = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-  P.edge = pass({ tMap: U(rt.done.texture), uPx: U(px), uTime: film.uTime, uGrain: film.uGrain }, EDGE);
+  const FX = Object.values(P);
 
   /* size and quality */
-  const size = { w: 1, h: 1, aspect: 1, dpr: 1 };
-  // quality steps: [samples per edge pixel, resolution]
-  const LADDER = [[4, 1], [0, 1], [0, 0.92], [0, 0.84], [0, 0.76], [0, 0.68], [0, 0.6], [0, 0.52]];
-  const q = { level: 1, scale: 1, dof: !phone, cap: Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.5), slow: 0 };
+  const size = { w: 1, h: 1, aspect: 1, dpr: 1, out: 0 };                                     // dpr: what the 3D is drawn at, out: what reaches the screen
+  // quality steps: how much of the full size is drawn per frame (the frames together fill in the rest)
+  const LADDER = [1, 0.9, 0.82, 0.74, 0.67, 0.6, 0.54, 0.5], END = LADDER.length - 1;
+  const q = { level: 3, scale: LADDER[3], dof: true, slow: 0, most: phone ? 1.5e6 : 3.2e6 };      // most: pixels on the screen that this graphics chip should fill
+  let fresh = true, jit = 0; const V = { now: new THREE.Matrix4(), was: new THREE.Matrix4(), flat: new THREE.Matrix4() };
   const resize = (w, h) => {
     if (w) { size.w = w; size.h = h; }
-    size.aspect = size.w / size.h; size.dpr = Math.max(0.6, q.cap * q.scale);
-    renderer.setPixelRatio(size.dpr); renderer.setSize(size.w, size.h, false);
+    size.aspect = size.w / size.h; const out = Math.min(devicePixelRatio || 1, phone ? 2 : 2.5, Math.max(1, Math.sqrt(q.most / (size.w * size.h)))), X = Math.floor(size.w * out), Y = Math.floor(size.h * out);
+    if (X !== res.x || Y !== res.y) { size.out = out; renderer.setPixelRatio(out); renderer.setSize(size.w, size.h, false); rt.full.forEach((t) => t.setSize(X, Y)); res.set(X, Y); fresh = true; }      // only a new window size clears the picture, a new quality step does not
+    size.dpr = out * q.scale;
     const W = Math.round(size.w * size.dpr), H = Math.round(size.h * size.dpr);
-    rt.scene.setSize(W, H); rt.done.setSize(W, H); rt.half.setSize(W >> 1, H >> 1); rt.bokeh.setSize(W >> 1, H >> 1);
+    rt.scene.setSize(W, H); rt.half.setSize(W >> 1, H >> 1); rt.bokeh.setSize(W >> 1, H >> 1);
     rt.b.forEach((pair, i) => pair.forEach((t) => t.setSize(Math.max(4, W >> (2 + i)), Math.max(4, H >> (2 + i)))));
-    px.set(1 / W, 1 / H); qpx.set(2 / W, 2 / H); res.set(W, H); film.uAspect.value = size.aspect;
+    px.set(1 / W, 1 / H); qpx.set(2 / W, 2 / H); P.resolve.uniforms.uIn.value.set(W, H); film.uAspect.value = size.aspect;
     const r = 0.0165; bokehR.set(r / size.aspect * Math.min(1.25, size.aspect), r * Math.min(1.25, size.aspect));
     camera.aspect = size.aspect; camera.updateProjectionMatrix();
   };
-  const setLevel = (n) => { q.level = clamp(n, 0, LADDER.length - 1); const [s, k] = LADDER[q.level]; q.scale = k; if (rt.scene.samples !== s) { rt.scene.samples = s; rt.scene.dispose(); } if (!phone) q.dof = q.level < 6; resize(); };
+  const setLevel = (n) => { q.level = clamp(n, 0, END); q.scale = LADDER[q.level]; q.dof = q.level < END; resize(); };
   // before the show: draw a few frames, see how fast this graphics chip is, pick a level
   const calibrate = () => {
     const gl = renderer.getContext(), one = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
-    setLevel(1); for (let i = 0; i < 3; i++) render(0, 0); wait();
+    setLevel(3); for (let i = 0; i < 3; i++) render(0, 0); wait();
     const t = performance.now(); for (let i = 0; i < 5; i++) render(0, 0); wait();
-    const ms = (q.ms = (performance.now() - t) / 5); setLevel(ms < 5 ? 0 : ms < 12.5 ? 1 : ms < 14.5 ? 2 : ms < 17 ? 3 : ms < 21 ? 4 : ms < 27 ? 5 : ms < 40 ? 6 : 7);
+    const ms = (q.ms = (performance.now() - t) / 5); if (ms < 4.5 && !phone) q.most = 8.4e6; else if (ms > 14) q.most = phone ? 1.1e6 : 2.4e6;
+    let k = 0; while (k < END && ms * Math.pow(LADDER[k] / LADDER[3], 1.6) > 11.5) k++; setLevel(k); fresh = true;
     return ms;
   };
   // during the show: the sharpest picture that still runs smoothly. Frame times decide; where the browser lets us read
@@ -220,15 +254,16 @@ export const createWorld = (canvas, { phone = false } = {}) => {
   };
   const pace = (dt) => {
     clock += dt; if (dt <= 0 || next !== null) return; times.push(dt * 1000); if (times.length < 45) return;
-    times.sort((a, b) => a - b); const ms = (q.now = times[23]), n = q.level, end = LADDER.length - 1, s = LADDER[n][1], gpu = seen > 4 ? q.gpu : 0, cost = (k) => gpu * Math.pow(LADDER[k][1] / s, 2); times = []; seen = 0;
-    const go = (k) => { next = k; q.gpu = 0; }, down = (want) => { let k = n + 1; while (k < end && LADDER[k][1] > want + 0.03) k++; if (clock - lastUp < 10) patience = Math.min(90, patience * 2); calm = clock + patience; go(k); };
+    times.sort((a, b) => a - b); const ms = (q.now = times[23]), n = q.level, end = END, s = LADDER[n], gpu = seen > 4 ? q.gpu : 0, cost = (k) => gpu * Math.pow(LADDER[k] / s, 2); times = []; seen = 0;
+    const go = (k) => { next = k; q.gpu = 0; }, down = (want) => { let k = n + 1; while (k < end && LADDER[k] > want + 0.03) k++; if (clock - lastUp < 10) patience = Math.min(90, patience * 2); calm = clock + patience; go(k); };
     if (trial) { const { level, was } = trial; trial = null; if (ms > 19.5 && ms > was * 0.94) { stuck = calm = clock + 40; q.slow++; return go(level); } }        // a smaller picture did not help, so size is not the problem: back to sharp
     if (gpu > 14.4 && n < end) return down(s * Math.sqrt(12.4 / gpu));
     if (ms > 19.5) { if (n < end && clock > stuck && (!gpu || gpu > 4)) { trial = { level: n, was: ms }; down(s * Math.sqrt(15 / ms)); } return; }
     q.slow = 0; if (ms > 17.8 || clock < calm) return;
-    if (n > 1 && (gpu ? cost(n - 1) < 11.5 : clock > calm + 25)) { lastUp = clock; go(n - 1); } else if (n === 1 && gpu && gpu < 3.4) { lastUp = clock; go(0); }
+    if (n > 0 && (gpu ? cost(n - 1) < 11.5 : clock > calm + 25)) { lastUp = clock; go(n - 1); }
   };
 
+  const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
   const look = { focus: 12, aperture: 0, fast: false }; let tick = 0;
   let before = null;                                         // optional extra render (floor reflections)
   const render = (time, dt) => {
@@ -236,7 +271,12 @@ export const createWorld = (canvas, { phone = false } = {}) => {
     renderer.info.reset(); tick++; const timed = dt > 0 && clockIn();
     lights.beam.shadow.autoUpdate = lights.beam.intensity > 0.01; lights.key.shadow.autoUpdate = look.fast || tick % 2 === 0;    // a shadow one frame late is invisible, and half the work
     if (before) before(renderer, scene, camera);
-    renderer.setRenderTarget(rt.scene); renderer.render(scene, camera);
+    // shift the camera by a fraction of a pixel, a different one each frame, evenly spread
+    const M = P.resolve.uniforms, E = camera.projectionMatrix.elements, W = M.uIn.value.x, H = M.uIn.value.y, e8 = E[8], e9 = E[9];
+    camera.updateMatrixWorld(); V.now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); jit = (jit % Math.ceil(8 / (q.scale * q.scale))) + 1; const jx = halton(jit, 2) - 0.5, jy = halton(jit, 3) - 0.5;
+    E[8] -= (2 * jx) / W; E[9] -= (2 * jy) / H; renderer.setRenderTarget(rt.scene); renderer.render(scene, camera); E[8] = e8; E[9] = e9;
+    for (const l of [lights.key, lights.beam]) l.shadow.radius = Math.floor(l.shadow.radius) + (tick % 16) / 100;
+    M.uJit.value.set(jx, jy); film.uOff.value.set(jx / W, jy / H);
     P.half.uniforms.uFocus.value = look.focus; P.half.uniforms.uAp.value = look.aperture;
     run(P.half, rt.half);
     const dof = q.dof && look.aperture > 0.02; film.uDof.value = dof ? 1 : 0;
@@ -247,8 +287,9 @@ export const createWorld = (canvas, { phone = false } = {}) => {
       P.blur.uniforms.tMap.value = a.texture; P.blur.uniforms.uDir.value.set(1 / a.width, 0); run(P.blur, b);
       P.blur.uniforms.tMap.value = b.texture; P.blur.uniforms.uDir.value.set(0, 1 / a.height); run(P.blur, a);
     });
-    film.uTime.value = time;
-    if (rt.scene.samples) run(P.film, null); else { run(P.late, rt.done); run(P.edge, null); }
+    M.uBack.value.multiplyMatrices(V.was, V.flat.copy(V.now).invert()); V.was.copy(V.now); M.uFresh.value = fresh ? 1 : 0; fresh = false;
+    M.tPast.value = rt.full[1].texture; run(P.resolve, rt.full[0]); film.tScene.value = rt.full[0].texture; rt.full.reverse();
+    film.uTime.value = time; run(P.film, null);
     if (timed) gl_.endQuery(TQ.TIME_ELAPSED_EXT);
     pace(dt);
   };
@@ -278,10 +319,10 @@ export const createWorld = (canvas, { phone = false } = {}) => {
   const compile = async (root, gentle) => {
     const seen = new Set(), list = parts(root).filter((o) => { const k = `${o.material.uuid}${!!o.isInstancedMesh}${!!o.instanceColor}`; return !seen.has(k) && seen.add(k); }), n = gentle ? 3 : 999, jobs = [];
     for (let i = 0; i < list.length; i += n) { const some = list.slice(i, i + n); renderer.setRenderTarget(rt.scene); jobs.push(renderer.compileAsync(wrap(some), camera, scene)); renderer.setRenderTarget(null); if (gentle) await nextFrame(); }
-    if (!gentle) for (const [target, all] of [[rt.half, [P.half, P.bokeh, P.bright, P.blur, P.late]], [null, [P.film, P.edge]]]) { renderer.setRenderTarget(target); jobs.push(renderer.compileAsync(wrap(all.map((material) => ({ material }))), cam2d, stage2d)); }      // the film effects, side by side with the rest
+    if (!gentle) for (const [target, all] of [[rt.half, FX.filter((m) => m !== P.film)], [null, [P.film]]]) { renderer.setRenderTarget(target); jobs.push(renderer.compileAsync(wrap(all.map((material) => ({ material }))), cam2d, stage2d)); }      // the film effects, side by side with the rest
     renderer.setRenderTarget(null); await Promise.all(jobs);
     for (const o of list) { meet(o.material); if (gentle) await nextFrame(); }
-    if (gentle) return; [P.half, P.bokeh, P.bright, P.blur, P.late, P.film, P.edge].forEach(meet);
+    if (gentle) return; FX.forEach(meet);
     const seed = new THREE.Group(); for (const side of [THREE.FrontSide, THREE.DoubleSide]) { const m = new THREE.MeshStandardMaterial({ side }), g = box(0.01, 0.01, 0.01); seed.add(new THREE.Mesh(g, m), new THREE.InstancedMesh(g, m, 1)); }      // every kind of shadow caster once
     seed.children.forEach((o) => { o.castShadow = o.receiveShadow = true; }); drawOnce(seed, seed.children);
   };
@@ -300,5 +341,5 @@ export const createWorld = (canvas, { phone = false } = {}) => {
     while (i < list.length) { ready && (await ready()); const t = performance.now(); drawOnce(root, list.slice(i, i + n)); i += n; n = Math.round(clamp(n * (performance.now() - t > 5 ? 0.5 : 1.6), 2, 48)); if (ready) await nextFrame(); }
   };
 
-  return { compile, upload, renderer, scene, camera, fog, lights, film, look, size, q, resize, render, pick, ray, ndc, phone, setSamples(n) { rt.scene.samples = n; rt.scene.dispose(); }, setLevel, calibrate, set before(f) { before = f; } };
+  return { compile, upload, renderer, scene, camera, fog, lights, film, look, size, q, resize, render, pick, ray, ndc, phone, setLevel, calibrate, set before(f) { before = f; } };
 };
