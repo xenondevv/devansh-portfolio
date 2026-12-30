@@ -197,7 +197,6 @@ window.SITE = {
     { name: "Bare Essence", kind: "Perfume house", logo: "assets/brands/bareessence.webp", url: "https://bareessence.co.in/" },
     { name: "Novva Productions", kind: "Production house", logo: "assets/brands/novva.webp", url: "https://www.instagram.com/productions.novva/" },
     { name: "Navora", kind: "Media", logo: "assets/brands/navora.webp", url: "https://www.instagram.com/navora._.media/" },
-    { name: "The Kshatriya Voice", kind: "YouTube channel", logo: "assets/brands/kshatriya-voice.webp", url: "https://www.youtube.com/@KshatriyaVoice" },
     { name: "Aura Kai", kind: "Skincare", logo: "assets/brands/aurakai.webp", url: "https://www.instagram.com/aurakai.in/" },
     { name: "Bummy Bum", kind: "Baby care", logo: "assets/brands/bummybum.webp", url: "https://www.instagram.com/shopbummybum/" },
   ],
